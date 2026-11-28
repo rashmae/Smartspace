@@ -18,21 +18,32 @@ import {
   Globe,
   KeyRound,
   ShieldCheck,
-  Lock
+  Lock,
+  CalendarDays,
+  List as ListIcon,
 } from 'lucide-react';
 import { formatDateTime12Hour, formatTimeRange, formatTo12Hour } from '../utils/timeFormat';
+import { ReservationCalendar } from './ReservationCalendar';
+import { BookingFormModal } from './CalendarDialogs';
+import { PrefilledBookingSlot } from './BookingForm';
 
 export const AdminRequestsView: React.FC = () => {
   const { 
     institutionBookings, 
+    institutionFacilities,
+    allInstitutions,
+    currentUser,
     approveBooking, 
     rejectBooking, 
+    cancelBooking,
     checkTimeConflict,
     currentInstitution,
     institutionHandlers,
     verifyAndExecuteHandlerApproval,
   } = useApp();
 
+  const [displayMode, setDisplayMode] = useState<'list' | 'calendar'>('list');
+  const [calendarPrefillSlot, setCalendarPrefillSlot] = useState<PrefilledBookingSlot | null>(null);
   const [rejectingBooking, setRejectingBooking] = useState<BookingRequest | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [selectedPresetReason, setSelectedPresetReason] = useState('');
@@ -104,36 +115,96 @@ export const AdminRequestsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab('pending')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              activeTab === 'pending'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
+      {/* Tabs & View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Clearance requests display mode"
+            className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200 mr-1"
           >
-            Pending Requests ({pendingRequests.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              activeTab === 'all'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            All Actioned Requests ({allRequests.length})
-          </button>
+            <button
+              type="button"
+              aria-pressed={displayMode === 'list'}
+              onClick={() => setDisplayMode('list')}
+              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                displayMode === 'list'
+                  ? 'bg-white text-slate-950 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-950'
+              }`}
+            >
+              <ListIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={displayMode === 'calendar'}
+              onClick={() => setDisplayMode('calendar')}
+              className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                displayMode === 'calendar'
+                  ? 'bg-[#0077C8] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-950'
+              }`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Calendar</span>
+            </button>
+          </div>
+
+          {displayMode === 'list' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('pending')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  activeTab === 'pending'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Pending Requests ({pendingRequests.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  activeTab === 'all'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                All Actioned Requests ({allRequests.length})
+              </button>
+            </>
+          )}
         </div>
 
         <div className="text-xs text-slate-500">
-          Showing <strong className="text-slate-800">{displayList.length}</strong> record(s)
+          {displayMode === 'calendar' ? (
+            <span>Calendar showing <strong>{institutionBookings.length}</strong> campus reservation(s)</span>
+          ) : (
+            <span>Showing <strong className="text-slate-800">{displayList.length}</strong> record(s)</span>
+          )}
         </div>
       </div>
 
+      {displayMode === 'calendar' ? (
+        <ReservationCalendar
+          bookings={institutionBookings}
+          facilities={institutionFacilities}
+          institutions={allInstitutions.length > 0 ? allInstitutions : [currentInstitution]}
+          viewerRole="admin"
+          currentUser={currentUser}
+          institutionId={currentInstitution.id}
+          onCreate={(prefill) => setCalendarPrefillSlot(prefill)}
+          onCancel={(bookingId) => cancelBooking(bookingId)}
+          onApprove={(bookingId) => approveBooking(bookingId)}
+          onReject={(bookingId, reason) => rejectBooking(bookingId, reason)}
+          checkConflict={checkTimeConflict}
+          defaultView="week"
+        />
+      ) : (
+        <>
       {/* Requests Queue */}
       <div className="space-y-4">
         {displayList.map((booking) => {
@@ -360,6 +431,13 @@ export const AdminRequestsView: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
+
+      <BookingFormModal
+        prefilledSlot={calendarPrefillSlot}
+        onClose={() => setCalendarPrefillSlot(null)}
+      />
 
       {/* Rejection Reason Modal */}
       {rejectingBooking && (

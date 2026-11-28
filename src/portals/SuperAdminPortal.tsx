@@ -263,6 +263,14 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
       badge: allInstitutions.length,
     },
     {
+      id: 'calendar',
+      label: 'Network Calendar',
+      shortLabel: 'Calendar',
+      description: 'Read-only cross-campus schedule overview with campus, facility, venue type, and status filters.',
+      prompt: 'Inspect cross-campus reservation calendar.',
+      icon: CalendarCheck2,
+    },
+    {
       id: 'pending-registrations',
       label: 'Registration Queue',
       shortLabel: 'Verify',
@@ -424,6 +432,10 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
             <FloatingPanelButton onClick={() => setActiveTab('institutions')}>
               <Building2 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
               <span>Universities ({allInstitutions.length})</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('calendar')}>
+              <CalendarCheck2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+              <span>Network Calendar</span>
             </FloatingPanelButton>
             <FloatingPanelButton onClick={() => setActiveTab('pending-registrations')}>
               <ShieldAlert className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />

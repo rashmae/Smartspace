@@ -40,9 +40,11 @@ import {
 } from 'lucide-react';
 import { formatDateTime12Hour, formatTimeOnly12Hour } from '../utils/timeFormat';
 import { AIWorkflowBuilderPanel } from './AIWorkflowBuilderPanel';
+import { ReservationCalendar } from './ReservationCalendar';
 
 export type SuperAdminSectionId =
   | 'institutions'
+  | 'calendar'
   | 'pending-registrations'
   | 'demo-inquiries'
   | 'login-security'
@@ -72,6 +74,8 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
     setActiveView, 
     allFacilities, 
     allBookings,
+    currentUser,
+    checkTimeConflict,
     addToast,
     institutionalRegistrations,
     approveInstitutionalRegistration,
@@ -471,6 +475,18 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </button>
 
         <button
+          onClick={() => setAdminSection('calendar')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            adminSection === 'calendar'
+              ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <CalendarCheck2 className="w-4 h-4 text-indigo-600" />
+          <span>Network Calendar</span>
+        </button>
+
+        <button
           onClick={() => setAdminSection('login-security')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
             adminSection === 'login-security'
@@ -555,6 +571,21 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </>
       )}
 
+
+      {/* SECTION: NETWORK RESERVATION CALENDAR (Read-only overview) */}
+      {adminSection === 'calendar' && (
+        <ReservationCalendar
+          bookings={allBookings}
+          facilities={allFacilities}
+          institutions={allInstitutions}
+          viewerRole="super-admin"
+          currentUser={currentUser}
+          institutionId={allInstitutions[0]?.id || ''}
+          checkConflict={checkTimeConflict}
+          allowCreate={false}
+          defaultView="week"
+        />
+      )}
 
       {/* SECTION: LOGIN ACTIVITY & SECURITY MONITORING */}
       {adminSection === 'login-security' && (

@@ -67,6 +67,7 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
     logout,
     currentInstitution,
     allInstitutions,
+    allFacilities,
     userBookings,
     activeView,
     setActiveView,
@@ -985,7 +986,15 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
           >
-            <MyBookingsView />
+            <MyBookingsView
+              onRequestBookingWithSlot={(slot) => {
+                const matchedFacility = allFacilities.find((f) => f.id === slot.facilityId) || null;
+                setSelectedFacility(matchedFacility);
+                setPrefilledBookingSlot(slot);
+                setActiveView('new-booking');
+                setActiveTab('new-booking');
+              }}
+            />
           </motion.div>
         )}
 

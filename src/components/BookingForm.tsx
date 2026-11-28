@@ -29,9 +29,15 @@ export interface PrefilledBookingSlot {
 
 interface BookingFormProps {
   prefilledSlot?: PrefilledBookingSlot | null;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
-export const BookingForm: React.FC<BookingFormProps> = ({ prefilledSlot }) => {
+export const BookingForm: React.FC<BookingFormProps> = ({
+  prefilledSlot,
+  onBack,
+  backLabel = 'Back to Facility Directory',
+}) => {
   const {
     allFacilities,
     institutionFacilities,
@@ -231,11 +237,11 @@ export const BookingForm: React.FC<BookingFormProps> = ({ prefilledSlot }) => {
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={() => setActiveView('facilities')}
+          onClick={() => (onBack ? onBack() : setActiveView('facilities'))}
           className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span>Back to Facility Directory</span>
+          <span>{backLabel}</span>
         </button>
 
         <span className="text-xs font-medium text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
@@ -301,11 +307,15 @@ export const BookingForm: React.FC<BookingFormProps> = ({ prefilledSlot }) => {
                 type="button"
                 onClick={() => {
                   setSubmittedBooking(null);
-                  setActiveView('my-bookings');
+                  if (onBack) {
+                    onBack();
+                  } else {
+                    setActiveView('my-bookings');
+                  }
                 }}
                 className="flex-1 py-2.5 px-3 rounded-lg bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer text-center"
               >
-                View My Booking Requests
+                {onBack ? backLabel : 'View My Booking Requests'}
               </button>
               <button
                 type="button"

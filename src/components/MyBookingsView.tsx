@@ -19,23 +19,64 @@ import {
   Globe,
   LayoutGrid,
   Table2,
+  CalendarDays,
+  List as ListIcon,
 } from 'lucide-react';
 import { formatTimeRange, formatDateTime12Hour } from '../utils/timeFormat';
+import { ReservationCalendar } from './ReservationCalendar';
+import { BookingFormModal } from './CalendarDialogs';
+import { PrefilledBookingSlot } from './BookingForm';
 
-export const MyBookingsView: React.FC = () => {
+interface MyBookingsViewProps {
+  onRequestBookingWithSlot?: (slot: PrefilledBookingSlot) => void;
+}
+
+export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
+  onRequestBookingWithSlot,
+}) => {
   const {
     userBookings,
+    institutionBookings,
+    institutionFacilities,
+    allFacilities,
     allInstitutions,
     currentInstitution,
+    currentUser,
+    checkTimeConflict,
     cancelBooking,
     setActiveView,
     setCurrentRole,
   } = useApp();
 
+  const [primaryView, setPrimaryView] = useState<'list' | 'calendar'>('list');
   const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [selectedBookingForPermit, setSelectedBookingForPermit] = useState<BookingRequest | null>(null);
+  const [modalPrefillSlot, setModalPrefillSlot] = useState<PrefilledBookingSlot | null>(null);
+
+  // Merge user's own reservations (across all campuses) with campus approved slots (masked as "Reserved" inside ReservationCalendar)
+  const calendarBookings = useMemo(() => {
+    const byId = new Map<string, BookingRequest>();
+    for (const b of userBookings) byId.set(b.id, b);
+    for (const b of institutionBookings) {
+      if (b.status === 'approved' && !byId.has(b.id)) {
+        byId.set(b.id, b);
+      }
+    }
+    return Array.from(byId.values());
+  }, [userBookings, institutionBookings]);
+
+  const calendarFacilities = useMemo(() => {
+    const byId = new Map(institutionFacilities.map((f) => [f.id, f]));
+    for (const b of userBookings) {
+      if (!byId.has(b.facilityId)) {
+        const fac = allFacilities.find((f) => f.id === b.facilityId);
+        if (fac) byId.set(fac.id, fac);
+      }
+    }
+    return Array.from(byId.values());
+  }, [institutionFacilities, userBookings, allFacilities]);
 
   const filteredBookings = useMemo(() => {
     return userBookings.filter((b) => {
@@ -77,16 +118,72 @@ export const MyBookingsView: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveView('new-booking')}
-          className="flex items-center gap-1.5 px-4 py-2 bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold rounded-lg transition-colors shrink-0 cursor-pointer"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>New Reservation Request</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label="Reservation display mode"
+            className="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200"
+          >
+            <button
+              type="button"
+              aria-pressed={primaryView === 'list'}
+              onClick={() => setPrimaryView('list')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                primaryView === 'list'
+                  ? 'bg-white text-slate-950 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-950'
+              }`}
+            >
+              <ListIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={primaryView === 'calendar'}
+              onClick={() => setPrimaryView('calendar')}
+              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                primaryView === 'calendar'
+                  ? 'bg-[#0077C8] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-950'
+              }`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Calendar</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveView('new-booking')}
+            className="flex items-center gap-1.5 px-4 py-2 bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold rounded-lg transition-colors shrink-0 cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>New Reservation Request</span>
+          </button>
+        </div>
       </div>
 
+      {primaryView === 'calendar' ? (
+        <ReservationCalendar
+          bookings={calendarBookings}
+          facilities={calendarFacilities}
+          institutions={allInstitutions}
+          viewerRole="end-user"
+          currentUser={currentUser}
+          institutionId={currentInstitution.id}
+          onCreate={(prefill) => {
+            if (onRequestBookingWithSlot) {
+              onRequestBookingWithSlot(prefill);
+            } else {
+              setModalPrefillSlot(prefill);
+            }
+          }}
+          onCancel={(bookingId) => cancelBooking(bookingId)}
+          checkConflict={checkTimeConflict}
+          defaultView="month"
+        />
+      ) : (
+        <>
       {/* Linear Filter Bar + Notion Database View Switcher */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -445,6 +542,13 @@ export const MyBookingsView: React.FC = () => {
           </button>
         </div>
       )}
+        </>
+      )}
+
+      <BookingFormModal
+        prefilledSlot={modalPrefillSlot}
+        onClose={() => setModalPrefillSlot(null)}
+      />
 
       {/* Permit Slip Modal */}
       {selectedBookingForPermit && (
