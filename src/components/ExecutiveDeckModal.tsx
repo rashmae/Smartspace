@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { 
   X, 
   ChevronLeft, 
@@ -17,6 +18,7 @@ interface ExecutiveDeckModalProps {
 
 export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, onClose }) => {
   const [currentSlide, setCurrentSlide] = useState<number>(0);
+  const prefersReducedMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -285,25 +287,51 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
     };
   }, [isOpen, slides.length, onClose]);
 
-  if (!isOpen) return null;
-
   const current = slides[currentSlide];
 
   return (
-    <div
-      role="presentation"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in"
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="exec-deck-title"
-        className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="exec-deck-backdrop"
+          role="presentation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0.1 : 0.2 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+        >
+          <motion.div
+            key="exec-deck-dialog"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exec-deck-title"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.94, y: 18 }
+            }
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, scale: 1, y: 0 }
+            }
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.95, y: 12 }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.12 }
+                : { type: 'spring', stiffness: 380, damping: 30, bounce: 0.12 }
+            }
+            className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+          >
         {/* Top Slide Control Header */}
         <div className="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -331,24 +359,35 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
         </div>
 
         {/* Slide Body */}
-        <div className="p-6 sm:p-10 flex-1 overflow-y-auto space-y-6">
-          <div className="space-y-2 border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${current.badgeColor}`}>
-                {current.tag}
-              </span>
-            </div>
-            <h2 id="exec-deck-title" className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
-              {current.title}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              {current.subtitle}
-            </p>
-          </div>
+        <div className="p-6 sm:p-10 flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentSlide}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              <div className="space-y-2 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-2">
+                  <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${current.badgeColor}`}>
+                    {current.tag}
+                  </span>
+                </div>
+                <h2 id="exec-deck-title" className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
+                  {current.title}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-600">
+                  {current.subtitle}
+                </p>
+              </div>
 
-          <div className="py-2">
-            {current.render()}
-          </div>
+              <div className="py-2">
+                {current.render()}
+              </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Bottom Navigation Bar */}
@@ -392,7 +431,9 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
             </button>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

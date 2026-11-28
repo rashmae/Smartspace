@@ -11,7 +11,29 @@ import { AdminRecordsView } from '../components/AdminRecordsView';
 import { UtilizationReportsView } from '../components/UtilizationReportsView';
 import { FacilityPersonnelManagementView } from '../components/FacilityPersonnelManagementView';
 import { FacilityHandlerWorkspaceView } from '../components/FacilityHandlerWorkspaceView';
-import { motion } from 'motion/react';
+import {
+  FloatingPanelBody,
+  FloatingPanelButton,
+  FloatingPanelCloseButton,
+  FloatingPanelContent,
+  FloatingPanelFooter,
+  FloatingPanelHeader,
+  FloatingPanelRoot,
+  FloatingPanelTrigger,
+} from '../components/ui/floating-panel';
+import {
+  ChartTone,
+  GlassyBadge,
+  GlassyCounter,
+  GlassyMetric,
+  GlassyNavItem,
+  GlassyNotificationItem,
+  GlassyPanel,
+  GlassyRingChart,
+  GlassyShell,
+  GlassyStackChart,
+  saveGlassyCsv,
+} from '../components/ui/glassy-dashboard';
 import {
   Building2,
   Clock,
@@ -23,12 +45,27 @@ import {
   ArrowLeft,
   ArrowRight,
   Settings,
-  Info,
   UserCheck,
   KeyRound,
-  ChevronRight,
   ShieldCheck,
+  LayoutDashboard,
+  Download,
+  Filter,
+  Search,
+  Sparkles,
+  CalendarCheck2,
+  Users,
 } from 'lucide-react';
+
+type AdminTab =
+  | 'overview'
+  | 'requests'
+  | 'facilities'
+  | 'handlers'
+  | 'handler-workspace'
+  | 'records'
+  | 'reports'
+  | 'settings';
 
 interface UniversityAdminPortalProps {
   initialSubRoute?: 'login' | 'register' | 'dashboard';
@@ -51,9 +88,9 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
   const { recordFormConsent } = useConsent();
 
   // Internal dashboard tab
-  const [activeTab, setActiveTab] = useState<
-    'requests' | 'facilities' | 'handlers' | 'handler-workspace' | 'records' | 'reports' | 'settings'
-  >('requests');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   // Synchronize internal tab when external components call setActiveView
   React.useEffect(() => {
@@ -88,8 +125,10 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
   const instEmailRef = useRef<HTMLInputElement>(null);
   const contactPersonRef = useRef<HTMLInputElement>(null);
 
-  const pendingCount = institutionBookings.filter((b) => b.status === 'pending').length;
+  const pendingBookings = institutionBookings.filter((b) => b.status === 'pending');
+  const pendingCount = pendingBookings.length;
   const approvedCount = institutionBookings.filter((b) => b.status === 'approved').length;
+  const rejectedCount = institutionBookings.filter((b) => b.status === 'rejected').length;
 
   const isLoginPage = currentPath === '/university/login';
   const isRegisterPage = currentPath === '/university/register';
@@ -494,310 +533,526 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
   }
 
   // -------------------------------------------------------------
-  // 3. NOTION-INSPIRED UNIVERSITY ADMIN WORKSPACE (/university/dashboard)
+  // 3. SPATIAL GLASS UNIVERSITY ADMIN WORKSPACE (/university/dashboard)
   // -------------------------------------------------------------
-  const workspacePages: {
-    id: 'requests' | 'facilities' | 'records' | 'reports';
-    label: string;
-    icon: React.ReactNode;
-    badge?: number;
-  }[] = [
+  const navItems: GlassyNavItem<AdminTab>[] = [
+    {
+      id: 'overview',
+      label: 'Command Center',
+      shortLabel: 'Home',
+      description: `Clearance velocity, venue demand, and live reservation stream for ${currentInstitution.name}.`,
+      prompt: 'Inspect campus clearance rate and active queue.',
+      icon: LayoutDashboard,
+    },
     {
       id: 'requests',
       label: 'Pending Requests',
-      icon: <Clock className="w-4 h-4" />,
+      shortLabel: 'Queue',
+      description: 'Review submitted campus permits, inspect automated conflict flags, and approve or reject bookings.',
+      prompt: 'Open the administrative clearance queue.',
+      icon: Clock,
       badge: pendingCount > 0 ? pendingCount : undefined,
     },
-    { id: 'facilities', label: 'Facilities Inventory', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'records', label: 'Reservation Records', icon: <FileSpreadsheet className="w-4 h-4" /> },
-    { id: 'reports', label: 'Utilization Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+    {
+      id: 'facilities',
+      label: 'Facilities Inventory',
+      shortLabel: 'Spaces',
+      description: 'Manage campus rooms, capacity limits, equipment amenities, and maintenance schedule locks.',
+      prompt: 'Manage campus venues and maintenance holds.',
+      icon: Building2,
+    },
+    {
+      id: 'handlers',
+      label: 'Facility Personnel',
+      shortLabel: 'Staff',
+      description: 'Assign authorized facility handlers, coordinators, and department signatories per venue.',
+      prompt: 'Configure delegated venue coordinators.',
+      icon: UserCheck,
+    },
+    {
+      id: 'handler-workspace',
+      label: 'Handler Workspace',
+      shortLabel: 'Desk',
+      description: 'Dedicated check-in and handover desk for assigned venue personnel and campus events.',
+      prompt: 'Open delegated handler workspace.',
+      icon: KeyRound,
+    },
+    {
+      id: 'records',
+      label: 'Reservation Records',
+      shortLabel: 'Ledger',
+      description: 'Complete filterable audit log of all approved, pending, and rejected institutional bookings.',
+      prompt: 'Audit historical reservation records.',
+      icon: FileSpreadsheet,
+    },
+    {
+      id: 'reports',
+      label: 'Utilization Analytics',
+      shortLabel: 'Reports',
+      description: 'Dynamic booking demand charts, calendar date activity, and honest operational scope notes.',
+      prompt: 'Inspect facility utilization charts and exports.',
+      icon: BarChart3,
+    },
+    {
+      id: 'settings',
+      label: 'Workspace Settings',
+      shortLabel: 'Config',
+      description: 'Institutional tenancy scope, subscription tier, and signatory identity details.',
+      prompt: 'Inspect campus tenant configuration.',
+      icon: Settings,
+    },
   ];
 
-  const governancePages: {
-    id: 'handlers' | 'handler-workspace' | 'settings';
-    label: string;
-    icon: React.ReactNode;
-  }[] = [
-    { id: 'handlers', label: 'Personnel Assignments', icon: <UserCheck className="w-4 h-4" /> },
-    { id: 'handler-workspace', label: 'Handler Workspace', icon: <KeyRound className="w-4 h-4" /> },
-    { id: 'settings', label: 'Workspace Settings', icon: <Settings className="w-4 h-4" /> },
-  ];
+  const notifications: GlassyNotificationItem[] = pendingBookings.slice(0, 6).map((b) => ({
+    id: b.id,
+    title: `${b.facilityName} · ${b.requesterName}`,
+    description: `${b.eventName} (${b.date} · ${b.startTime}–${b.endTime})`,
+    meta: 'Awaiting administrative clearance',
+    onSelect: () => setActiveTab('requests'),
+  }));
 
-  const allPages = [...workspacePages, ...governancePages];
-  const activePageTitle = allPages.find((p) => p.id === activeTab)?.label || 'Admin Console';
+  const approvalRate =
+    institutionBookings.length > 0 ? (approvedCount / institutionBookings.length) * 100 : 0;
+
+  const facilityDemandBars = (() => {
+    const items = institutionFacilities.slice(0, 7).map((fac) => {
+      const bookingsForFac = institutionBookings.filter((b) => b.facilityId === fac.id);
+      return {
+        label: fac.name.length > 10 ? `${fac.name.slice(0, 9)}…` : fac.name,
+        lower: bookingsForFac.filter((b) => b.status === 'approved').length,
+        upper: bookingsForFac.filter((b) => b.status === 'pending').length,
+      };
+    });
+    if (items.length === 0) {
+      return [{ label: 'No spaces', lower: 0, upper: 0 }];
+    }
+    return items;
+  })();
+
+  const activeVenuesCount = institutionFacilities.filter((f) => f.status !== 'maintenance').length;
+  const venueActivePct =
+    institutionFacilities.length > 0
+      ? Math.round((activeVenuesCount / institutionFacilities.length) * 100)
+      : 0;
+
+  const outcomeSegments: { label: string; value: number; tone: ChartTone }[] =
+    institutionBookings.length > 0
+      ? [
+          { label: 'Approved', value: approvedCount, tone: 'teal' },
+          { label: 'Pending', value: pendingCount, tone: 'ochre' },
+          { label: 'Rejected', value: rejectedCount, tone: 'coral' },
+        ]
+      : [
+          { label: 'Approved', value: 1, tone: 'teal' },
+          { label: 'Pending', value: 0, tone: 'ochre' },
+          { label: 'Rejected', value: 0, tone: 'coral' },
+        ];
+
+  const filteredOverviewBookings = institutionBookings.filter((b) => {
+    if (statusFilter !== 'all' && b.status !== statusFilter) return false;
+    const q = bookingSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      b.eventName.toLowerCase().includes(q) ||
+      b.facilityName.toLowerCase().includes(q) ||
+      b.requesterName.toLowerCase().includes(q) ||
+      b.date.toLowerCase().includes(q)
+    );
+  });
+
+  const handleExportAdminCsv = () => {
+    saveGlassyCsv(`smartspace-${currentInstitution.shortName.toLowerCase()}-bookings.csv`, [
+      ['Event', 'Facility', 'Requester', 'Date', 'Start', 'End', 'Attendees', 'Status'],
+      ...filteredOverviewBookings.map((b) => [
+        b.eventName,
+        b.facilityName,
+        b.requesterName,
+        b.date,
+        b.startTime,
+        b.endTime,
+        b.attendees,
+        b.status,
+      ]),
+    ]);
+  };
+
+  const quickJumpAction = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {activeTab === 'overview' && (
+        <button type="button" className="gd-secondary" onClick={handleExportAdminCsv}>
+          <Download aria-hidden="true" />
+          Export CSV
+        </button>
+      )}
+      <FloatingPanelRoot align="right">
+        <FloatingPanelTrigger
+          title="Admin Quick Jump"
+          className="gd-secondary"
+        >
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Quick Jump</span>
+        </FloatingPanelTrigger>
+        <FloatingPanelContent className="w-64">
+          <FloatingPanelHeader>Admin Console Views</FloatingPanelHeader>
+          <FloatingPanelBody className="space-y-1 p-2">
+            <FloatingPanelButton onClick={() => setActiveTab('overview')}>
+              <LayoutDashboard className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+              <span>Command Center</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('requests')}>
+              <Clock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+              <span>Clearance Queue ({pendingCount})</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('facilities')}>
+              <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+              <span>Facility Inventory</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('handlers')}>
+              <UserCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+              <span>Facility Personnel</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('records')}>
+              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+              <span>Audit Records</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('reports')}>
+              <BarChart3 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+              <span>Utilization Reports</span>
+            </FloatingPanelButton>
+          </FloatingPanelBody>
+          <FloatingPanelFooter>
+            <FloatingPanelCloseButton label="Close" />
+          </FloatingPanelFooter>
+        </FloatingPanelContent>
+      </FloatingPanelRoot>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-white flex font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
-      {/* NOTION-STYLE LEFT SIDEBAR (Desktop) */}
-      <aside className="hidden md:flex md:w-60 lg:w-64 shrink-0 flex-col justify-between bg-[#FBFBFA] border-r border-slate-200 sticky top-0 h-screen">
-        <div className="p-3 space-y-5 overflow-y-auto">
-          {/* Brand + Institution Switcher Info */}
-          <div className="px-2 pt-1 space-y-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab('requests')}
-              className="cursor-pointer hover:opacity-90 text-left whitespace-nowrap block"
+    <GlassyShell
+      workspaceTitle="SmartSpace Admin"
+      workspaceSubtitle={`${currentInstitution.shortName} · Campus Console`}
+      navItems={navItems}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      userName={currentUser?.name || currentInstitution.assignedAdminName || 'University Admin'}
+      userMeta="Physical Plant Office"
+      onSignOut={async () => {
+        await logout();
+        navigate('/access');
+      }}
+      onHomeClick={() => setActiveTab('overview')}
+      notifications={notifications}
+      viewKicker={
+        <>
+          <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{currentInstitution.name}</span>
+          <span aria-hidden="true">·</span>
+          <span>{pendingCount} pending clearance</span>
+        </>
+      }
+      viewActions={quickJumpAction}
+      announcement={platformSettings.announcementActive ? platformSettings.globalAnnouncement : null}
+      footerLeft={
+        <span>
+          SmartSpace Admin Console · <strong>{currentInstitution.name}</strong>
+        </span>
+      }
+      footerRight={<span>Multi-tenant isolation · {BUSINESS_CONFIG.legalEntityName}</span>}
+    >
+      {activeTab === 'overview' && (
+        <div className="gd-command-grid">
+          <div className="gd-command-side">
+            <GlassyPanel
+              title="Campus clearance rate"
+              className="gd-balance"
+              action={<span className="gd-unit">{currentInstitution.shortName}</span>}
             >
-              <SmartSpaceLogo size={26} compact={true} showTagline={false} />
-            </button>
-
-            <div className="p-2.5 rounded-lg bg-white border border-slate-200/90 space-y-0.5">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0077C8]">
-                <Building2 className="w-3 h-3" />
-                <span>Admin Console</span>
+              <div className="gd-balance-number">
+                <GlassyCounter value={approvalRate} format="percent" />
               </div>
-              <p className="text-xs font-bold text-slate-900 truncate">
-                {currentInstitution.shortName} · {currentInstitution.name}
-              </p>
-            </div>
-          </div>
+              <div className="gd-balance-change">
+                <span className="gd-delta" data-attention={pendingCount > 0}>
+                  <CalendarCheck2 aria-hidden="true" />
+                  {pendingCount} waiting
+                </span>
+                <span>of {institutionBookings.length} total institutional submissions</span>
+              </div>
 
-          {/* Group 1: Facility Operations */}
-          <div className="space-y-1">
-            <span className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-              Operations
-            </span>
-            {workspacePages.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
+              <div className="gd-balance-actions">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                    isActive ? 'text-slate-950' : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'
-                  }`}
+                  className="gd-primary"
+                  onClick={() => setActiveTab('requests')}
                 >
-                  {isActive && (
-                    <motion.span
-                      layoutId="admin-nav-active"
-                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 bg-white border border-slate-200/90 rounded-lg shadow-2xs"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-2.5 truncate">
-                    <span className={isActive ? 'text-[#0077C8]' : 'text-slate-400'}>{item.icon}</span>
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span className="relative z-10 text-[11px] font-mono font-bold tabular-nums text-amber-600">
-                      {item.badge}
-                    </span>
-                  )}
+                  Review queue ({pendingCount})
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Group 2: Governance & Personnel */}
-          <div className="space-y-1">
-            <span className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-              Governance
-            </span>
-            {governancePages.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2.5 transition-colors cursor-pointer ${
-                    isActive ? 'text-slate-950' : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'
-                  }`}
+                  className="gd-secondary"
+                  onClick={() => setActiveTab('facilities')}
                 >
-                  {isActive && (
-                    <motion.span
-                      layoutId="admin-nav-active"
-                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 bg-white border border-slate-200/90 rounded-lg shadow-2xs"
-                    />
-                  )}
-                  <span className={`relative z-10 ${isActive ? 'text-[#0077C8]' : 'text-slate-400'}`}>
-                    {item.icon}
-                  </span>
-                  <span className="relative z-10 truncate">{item.label}</span>
+                  Manage spaces
                 </button>
-              );
-            })}
-          </div>
-        </div>
+              </div>
 
-        {/* Admin Identity Footer */}
-        <div className="p-3 border-t border-slate-200 bg-[#FBFBFA] space-y-2">
-          <div className="px-2 py-1 flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-[#0077C8] text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {(currentUser?.name || currentInstitution.assignedAdminName || 'A').charAt(0)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-900 truncate">
-                {currentUser?.name || currentInstitution.assignedAdminName || 'University Admin'}
-              </p>
-              <p className="text-[10px] text-slate-500 truncate">Physical Plant Office</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              navigate('/access');
-            }}
-            className="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors flex items-center gap-2 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* RIGHT WORKSPACE CANVAS */}
-      <div className="flex-1 flex flex-col min-w-0 bg-white">
-        {/* Sticky Notion Breadcrumb Header */}
-        <header className="sticky top-0 z-30 h-12 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="md:hidden shrink-0">
-              <SmartSpaceLogo size={24} compact={true} showTagline={false} />
-            </div>
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
-              <span className="font-semibold text-slate-700 truncate">{currentInstitution.shortName} Admin</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-              <span className="font-semibold text-slate-950 truncate">{activePageTitle}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono tabular-nums text-slate-500">
-              <span>{pendingCount} pending</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-emerald-700">{approvedCount} approved</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                navigate('/access');
-              }}
-              className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </header>
-
-        {platformSettings.announcementActive && platformSettings.globalAnnouncement && (
-          <div className="bg-[#FAF9F6] text-slate-800 px-4 py-2 text-xs flex items-center justify-center gap-2 border-b border-slate-200">
-            <Info className="w-3.5 h-3.5 text-[#0077C8] shrink-0" />
-            <span className="font-medium">{platformSettings.globalAnnouncement}</span>
-          </div>
-        )}
-
-        {/* Main Admin Content Canvas */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 pb-24 md:pb-12">
-          {activeTab === 'requests' && <AdminRequestsView />}
-          {activeTab === 'facilities' && <AdminFacilitiesView />}
-          {activeTab === 'handlers' && <FacilityPersonnelManagementView />}
-          {activeTab === 'handler-workspace' && <FacilityHandlerWorkspaceView />}
-          {activeTab === 'records' && <AdminRecordsView />}
-          {activeTab === 'reports' && <UtilizationReportsView />}
-          {activeTab === 'settings' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 max-w-3xl mx-auto shadow-2xs space-y-6">
-              <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
-                <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 text-[#0077C8] flex items-center justify-center">
-                  <Building2 className="w-6 h-6" />
+              <div className="gd-streams">
+                <div>
+                  <span>Approved</span>
+                  <strong>{approvedCount}</strong>
                 </div>
-                <div className="space-y-1">
-                  <h2 className="text-xl font-extrabold text-slate-950">{currentInstitution.name}</h2>
-                  <p className="text-xs text-slate-500">
-                    Institution ID: <code className="font-mono text-[#0077C8]">{currentInstitution.id}</code> · Plan:{' '}
-                    <strong className="text-slate-800">{currentInstitution.subscriptionPlan || 'Standard'}</strong>
+                <div>
+                  <span>Pending</span>
+                  <strong>{pendingCount}</strong>
+                </div>
+                <div>
+                  <span>Rejected</span>
+                  <strong>{rejectedCount}</strong>
+                </div>
+              </div>
+            </GlassyPanel>
+
+            <div className="gd-summary">
+              <GlassyMetric
+                title="Campus venues"
+                icon={<Building2 />}
+                value={institutionFacilities.length}
+                detail="registered spaces"
+              />
+              <GlassyMetric
+                title="Active status"
+                icon={<CheckCircle2 />}
+                value={activeVenuesCount}
+                detail="open for requests"
+                tone="teal"
+              />
+              <GlassyMetric
+                title="Pending review"
+                icon={<Clock />}
+                value={pendingCount}
+                detail="needs decision"
+                tone={pendingCount > 0 ? 'coral' : undefined}
+              />
+              <GlassyMetric
+                title="Total attendees"
+                icon={<Users />}
+                value={institutionBookings.reduce((sum, b) => sum + (b.attendees || 0), 0)}
+                detail="planned guests"
+              />
+            </div>
+
+            <GlassyPanel title="Venue availability readiness" className="gd-capacity">
+              <span className="gd-capacity-track" aria-hidden="true">
+                <span className="gd-fill" style={{ width: `${venueActivePct}%` }} />
+              </span>
+              <div className="gd-capacity-label">
+                <span>
+                  <strong>{activeVenuesCount}</strong> of {institutionFacilities.length} venues active
+                </span>
+                <span>{venueActivePct}% operational</span>
+              </div>
+            </GlassyPanel>
+          </div>
+
+          <div className="gd-activity space-y-3">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+              <div className="xl:col-span-7">
+                <GlassyPanel
+                  title="Top requested campus venues"
+                  subtitle="Approved vs pending reservations per facility"
+                  className="gd-command-chart h-full"
+                >
+                  <GlassyStackChart
+                    title="Facility reservation breakdown"
+                    labels={['Approved', 'Pending']}
+                    tones={['teal', 'ochre']}
+                    items={facilityDemandBars}
+                  />
+                </GlassyPanel>
+              </div>
+
+              <div className="xl:col-span-5">
+                <GlassyPanel
+                  title="Clearance outcome mix"
+                  subtitle="Status distribution across campus logs"
+                  className="h-full"
+                >
+                  <GlassyRingChart
+                    totalValue={institutionBookings.length}
+                    totalLabel="Bookings"
+                    segments={outcomeSegments}
+                    ariaLabel="Institutional reservation status distribution"
+                  />
+                </GlassyPanel>
+              </div>
+            </div>
+
+            {pendingCount > 0 && (
+              <GlassyPanel title="Action required in clearance queue" className="gd-approvals">
+                <div className="gd-approval-content">
+                  <span className="gd-list-icon">
+                    <Clock aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>{pendingCount} reservation request(s) awaiting review</strong>
+                    <small>
+                      Inspect scheduling conflicts, organizer details, and facility capacity in the queue.
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className="gd-primary shrink-0"
+                    onClick={() => setActiveTab('requests')}
+                  >
+                    Open queue
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                </div>
+              </GlassyPanel>
+            )}
+
+            <GlassyPanel
+              title="Recent institutional reservation stream"
+              subtitle="Live facility requests filtered by venue, organizer, or status"
+              action={
+                <div className="gd-table-tools">
+                  <label className="gd-search">
+                    <Search aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Filter campus reservations"
+                      placeholder="Filter bookings"
+                      value={bookingSearch}
+                      onChange={(e) => setBookingSearch(e.target.value)}
+                    />
+                  </label>
+                  <label className="gd-filter">
+                    <Filter aria-hidden="true" />
+                    <select
+                      aria-label="Filter by reservation status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="pending">Pending</option>
+                      <option value="approved">Approved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </label>
+                </div>
+              }
+            >
+              <div className="gd-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Event</th>
+                      <th>Facility</th>
+                      <th>Requester</th>
+                      <th>Date</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredOverviewBookings.slice(0, 8).map((b) => (
+                      <tr key={b.id}>
+                        <td>{b.eventName}</td>
+                        <td>{b.facilityName}</td>
+                        <td>{b.requesterName}</td>
+                        <td>{b.date}</td>
+                        <td>
+                          <GlassyBadge status={b.status} />
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredOverviewBookings.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="gd-empty">
+                          No matching reservations in the current workspace.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </GlassyPanel>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'requests' && <AdminRequestsView />}
+      {activeTab === 'facilities' && <AdminFacilitiesView />}
+      {activeTab === 'handlers' && <FacilityPersonnelManagementView />}
+      {activeTab === 'handler-workspace' && <FacilityHandlerWorkspaceView />}
+      {activeTab === 'records' && <AdminRecordsView />}
+      {activeTab === 'reports' && <UtilizationReportsView />}
+
+      {activeTab === 'settings' && (
+        <div className="max-w-3xl mx-auto space-y-4">
+          <GlassyPanel
+            title={currentInstitution.name}
+            subtitle={`Institution ID: ${currentInstitution.id} · Plan: ${currentInstitution.subscriptionPlan || 'Standard'}`}
+            action={<Building2 className="w-5 h-5 opacity-75" aria-hidden="true" />}
+          >
+            <div className="space-y-4 text-xs">
+              <p className="opacity-85 leading-relaxed">
+                As a University Facility Administrator, your view is strictly scoped to{' '}
+                <strong>{currentInstitution.name}</strong>.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div
+                  className="p-4 rounded-xl border space-y-1"
+                  style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
+                >
+                  <span className="text-[10px] font-bold uppercase opacity-70 block">
+                    Total Registered Spaces
+                  </span>
+                  <p className="text-lg font-extrabold tabular-nums">
+                    {institutionFacilities.length} Facilities
+                  </p>
+                </div>
+                <div
+                  className="p-4 rounded-xl border space-y-1"
+                  style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
+                >
+                  <span className="text-[10px] font-bold uppercase opacity-70 block">
+                    Total Historical Bookings
+                  </span>
+                  <p className="text-lg font-extrabold tabular-nums">
+                    {institutionBookings.length} Bookings
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-4 text-xs">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Workspace Access &amp; Security Configuration
-                </h3>
-                <p className="text-slate-600 leading-relaxed">
-                  As a University Facility Administrator, your view is scoped to{' '}
-                  <strong>{currentInstitution.name}</strong>.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 bg-slate-200 gap-px rounded-xl overflow-hidden border border-slate-200">
-                  <div className="p-4 bg-white space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-slate-400">Total Registered Spaces</span>
-                    <p className="text-lg font-extrabold text-slate-950 tabular-nums">
-                      {institutionFacilities.length} Facilities
-                    </p>
-                  </div>
-                  <div className="p-4 bg-white space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-slate-400">Total Historical Bookings</span>
-                    <p className="text-lg font-extrabold text-[#0077C8] tabular-nums">
-                      {institutionBookings.length} Bookings
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-[#FBFBFA] border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                    Assigned Physical Plant Signatory
-                  </span>
-                  <p className="text-xs font-bold text-slate-900">{currentInstitution.assignedAdminName}</p>
-                  <p className="text-xs text-slate-500">{currentInstitution.assignedAdminEmail}</p>
-                </div>
+              <div
+                className="p-4 rounded-xl border space-y-1"
+                style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
+              >
+                <span className="text-[10px] font-bold uppercase opacity-70 block">
+                  Assigned Physical Plant Signatory
+                </span>
+                <p className="text-xs font-bold">{currentInstitution.assignedAdminName}</p>
+                <p className="text-xs opacity-75">{currentInstitution.assignedAdminEmail}</p>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end">
+              <div className="pt-2 flex justify-end">
                 <button
                   type="button"
-                  onClick={() => {
-                    logout();
+                  onClick={async () => {
+                    await logout();
                     navigate('/access');
                   }}
-                  className="py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer min-h-[44px]"
+                  className="gd-secondary"
                 >
+                  <LogOut aria-hidden="true" />
                   Sign Out from Campus Console
                 </button>
               </div>
             </div>
-          )}
-        </main>
-
-        {/* Mobile Bottom Navigation Bar */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 flex items-center justify-around">
-          {[
-            { id: 'requests' as const, label: 'Requests', icon: <Clock className="w-5 h-5" /> },
-            { id: 'facilities' as const, label: 'Facilities', icon: <Building2 className="w-5 h-5" /> },
-            { id: 'records' as const, label: 'Records', icon: <FileSpreadsheet className="w-5 h-5" /> },
-            { id: 'reports' as const, label: 'Reports', icon: <BarChart3 className="w-5 h-5" /> },
-            { id: 'settings' as const, label: 'Settings', icon: <Settings className="w-5 h-5" /> },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 p-1 rounded-lg cursor-pointer min-w-[54px] min-h-[44px] justify-center ${
-                activeTab === item.id ? 'text-[#0077C8] font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {item.icon}
-              <span className="text-[10px]">{item.label}</span>
-            </button>
-          ))}
-        </nav>
-
-        {/* Footer */}
-        <footer className="bg-white border-t border-slate-200 py-5 text-xs text-slate-500 mb-14 md:mb-0">
-          <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]">
-            <p>
-              SmartSpace Admin Console · Workspace: <strong className="text-slate-700">{currentInstitution.name}</strong>
-            </p>
-            <p className="text-slate-400">
-              Strict multi-tenant isolation · Authorized facility administrators only.
-            </p>
-          </div>
-        </footer>
-      </div>
-    </div>
+          </GlassyPanel>
+        </div>
+      )}
+    </GlassyShell>
   );
 };

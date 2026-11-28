@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import SmartSpaceLogo from '../SmartSpaceLogo';
 
 interface LandingNavProps {
@@ -20,6 +21,7 @@ export const LandingNav: React.FC<LandingNavProps> = ({
 }) => {
   const [scrolledPastThreshold, setScrolledPastThreshold] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
   const burgerRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
 
@@ -177,48 +179,70 @@ export const LandingNav: React.FC<LandingNavProps> = ({
       </div>
 
       {/* Mobile Navigation Panel */}
-      {mobileMenuOpen && (
-        <div
-          id="landing-mobile-nav"
-          role="region"
-          aria-label="Mobile navigation"
-          className="lg:hidden fixed top-[74px] left-0 right-0 bg-[#fbf8f4]/95 backdrop-blur-lg border-b border-[#0B1528]/15 shadow-2xl px-6 py-6 space-y-2 text-[#0B1528]"
-        >
-          {NAV_LINKS.map((link) => (
-            <button
-              key={link.id}
-              type="button"
-              onClick={() => handleLinkClick(link.id)}
-              className="w-full text-left py-3 px-3 rounded-xl text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8]/70 transition-colors cursor-pointer min-h-[44px] flex items-center"
-            >
-              {link.label}
-            </button>
-          ))}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            id="landing-mobile-nav"
+            role="region"
+            aria-label="Mobile navigation"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: -12, scale: 0.98 }
+            }
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, y: 0, scale: 1 }
+            }
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: -8, scale: 0.98 }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.12 }
+                : { type: 'spring', stiffness: 400, damping: 32 }
+            }
+            className="lg:hidden fixed top-[74px] left-0 right-0 bg-[#fbf8f4]/95 backdrop-blur-lg border-b border-[#0B1528]/15 shadow-2xl px-6 py-6 space-y-2 text-[#0B1528]"
+          >
+            {NAV_LINKS.map((link) => (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => handleLinkClick(link.id)}
+                className="w-full text-left py-3 px-3 rounded-xl text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8]/70 transition-colors cursor-pointer min-h-[44px] flex items-center"
+              >
+                {link.label}
+              </button>
+            ))}
 
-          <div className="pt-3 mt-2 border-t border-[#0B1528]/10 flex flex-col gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onNavigate('/access');
-              }}
-              className="w-full py-3 px-4 rounded-full border border-[#0B1528]/20 text-center text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8] transition-colors cursor-pointer min-h-[44px]"
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onNavigate('/request-demo');
-              }}
-              className="w-full py-3 px-4 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-center text-sm font-bold text-white transition-colors cursor-pointer min-h-[44px]"
-            >
-              Request demo
-            </button>
-          </div>
-        </div>
-      )}
+            <div className="pt-3 mt-2 border-t border-[#0B1528]/10 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate('/access');
+                }}
+                className="w-full py-3 px-4 rounded-full border border-[#0B1528]/20 text-center text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8] transition-colors cursor-pointer min-h-[44px]"
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate('/request-demo');
+                }}
+                className="w-full py-3 px-4 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-center text-sm font-bold text-white transition-colors cursor-pointer min-h-[44px]"
+              >
+                Request demo
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

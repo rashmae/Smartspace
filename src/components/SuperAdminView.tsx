@@ -41,7 +41,28 @@ import {
 import { formatDateTime12Hour, formatTimeOnly12Hour } from '../utils/timeFormat';
 import { AIWorkflowBuilderPanel } from './AIWorkflowBuilderPanel';
 
-export const SuperAdminView: React.FC = () => {
+export type SuperAdminSectionId =
+  | 'institutions'
+  | 'pending-registrations'
+  | 'demo-inquiries'
+  | 'login-security'
+  | 'user-management'
+  | 'platform-settings'
+  | 'ai-automation';
+
+export interface SuperAdminViewProps {
+  activeSection?: SuperAdminSectionId;
+  onSectionChange?: (section: SuperAdminSectionId) => void;
+  hideShellChrome?: boolean;
+  openEnrollModalSignal?: number;
+}
+
+export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
+  activeSection,
+  onSectionChange,
+  hideShellChrome = false,
+  openEnrollModalSignal = 0,
+}) => {
   const { 
     allInstitutions, 
     addInstitution, 
@@ -72,9 +93,12 @@ export const SuperAdminView: React.FC = () => {
     revokeSecurityEvent,
   } = useApp();
 
-  const [adminSection, setAdminSection] = useState<
-    'institutions' | 'pending-registrations' | 'demo-inquiries' | 'login-security' | 'user-management' | 'platform-settings' | 'ai-automation'
-  >('institutions');
+  const [internalSection, setInternalSection] = useState<SuperAdminSectionId>('institutions');
+  const adminSection = activeSection ?? internalSection;
+  const setAdminSection = (section: SuperAdminSectionId) => {
+    setInternalSection(section);
+    onSectionChange?.(section);
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -82,6 +106,12 @@ export const SuperAdminView: React.FC = () => {
   const [isGeneratingAiSummary, setIsGeneratingAiSummary] = useState(false);
   const [aiAnalysisResult, setAiAnalysisResult] = useState<string | null>(null);
   const [editingInst, setEditingInst] = useState<Institution | null>(null);
+
+  useEffect(() => {
+    if (openEnrollModalSignal > 0) {
+      setShowAddModal(true);
+    }
+  }, [openEnrollModalSignal]);
 
   // Security Monitoring state
   const [securityActivities, setSecurityActivities] = useState<LoginSecurityEvent[]>([]);
@@ -349,7 +379,9 @@ export const SuperAdminView: React.FC = () => {
 
   return (
     <div className="space-y-8 py-2">
-      {/* Super Admin Executive Header */}
+      {!hideShellChrome && (
+        <>
+          {/* Super Admin Executive Header */}
       <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl relative overflow-hidden">
         <div className="relative z-10 max-w-4xl space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold border border-indigo-400/30">
@@ -520,6 +552,8 @@ export const SuperAdminView: React.FC = () => {
           )}
         </button>
       </div>
+        </>
+      )}
 
 
       {/* SECTION: LOGIN ACTIVITY & SECURITY MONITORING */}

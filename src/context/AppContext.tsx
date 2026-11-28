@@ -2151,7 +2151,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     setFacilityAssignments((prev) => [newAssignment, ...prev]);
-    saveFacilityAssignmentToCloud(newAssignment).catch((e) => console.warn('Cloud sync assignment:', e));
+    await saveFacilityAssignmentToCloud(newAssignment).catch((e) => console.warn('Cloud sync assignment:', e));
 
     addToast('success', 'Handler Assigned', `${data.handlerName} assigned as ${data.assignmentRole === 'primary' ? 'Primary' : 'Backup'} handler for ${data.facilityName}.`);
     return { success: true, assignment: newAssignment };
@@ -2571,8 +2571,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteFacilityHandler = (handlerId: string) => {
-    setFacilityHandlers((prev) => prev.filter((h) => h.id !== handlerId));
-    deleteFacilityHandlerFromCloud(handlerId).catch(() => {});
+    const remaining = facilityHandlers.filter((h) => h.id !== handlerId);
+    setFacilityHandlers(remaining);
+    deleteFacilityHandlerFromCloud(handlerId, remaining).catch(() => {});
     addToast('warning', 'Personnel Removed', 'Handler privileges revoked.');
   };
 

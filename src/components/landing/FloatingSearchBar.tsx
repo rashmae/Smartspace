@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, Minus, Plus, Search, Users } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Institution } from '../../types';
 
 export type VenueCategoryChip =
@@ -70,6 +71,7 @@ export const FloatingSearchBar: React.FC<FloatingSearchBarProps> = ({
   const peopleTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [openPopover, setOpenPopover] = useState<'date' | 'people' | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const todayISO = useMemo(() => toLocalISODate(new Date()), []);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
@@ -226,12 +228,34 @@ export const FloatingSearchBar: React.FC<FloatingSearchBarProps> = ({
             <Calendar className="w-3.5 h-3.5 text-[#4a5a73] shrink-0" aria-hidden="true" />
           </button>
 
-          {openPopover === 'date' && (
-            <div
-              role="dialog"
-              aria-label="Choose target date"
-              className="absolute left-0 bottom-[calc(100%+12px)] z-40 w-[296px] rounded-2xl bg-white border border-[#0B1528]/12 shadow-[0_24px_60px_rgba(11,21,40,0.22)] p-4 text-[#0B1528]"
-            >
+          <AnimatePresence>
+            {openPopover === 'date' && (
+              <motion.div
+                role="dialog"
+                aria-label="Choose target date"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 12, scale: 0.94 }
+                }
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, y: 0, scale: 1 }
+                }
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 8, scale: 0.95 }
+                }
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.12 }
+                    : { type: 'spring', stiffness: 420, damping: 30, bounce: 0.14 }
+                }
+                style={{ transformOrigin: 'bottom left' }}
+                className="absolute left-0 bottom-[calc(100%+12px)] z-40 w-[296px] rounded-2xl bg-white border border-[#0B1528]/12 shadow-[0_24px_60px_rgba(11,21,40,0.22)] p-4 text-[#0B1528]"
+              >
               <div className="flex items-center justify-between mb-3">
                 <button
                   type="button"
@@ -326,8 +350,9 @@ export const FloatingSearchBar: React.FC<FloatingSearchBarProps> = ({
                   Today
                 </button>
               </div>
-            </div>
-          )}
+            </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Field 4: People (Stepper Popover) */}
@@ -353,12 +378,34 @@ export const FloatingSearchBar: React.FC<FloatingSearchBarProps> = ({
             <Users className="w-3.5 h-3.5 text-[#4a5a73] shrink-0" aria-hidden="true" />
           </button>
 
-          {openPopover === 'people' && (
-            <div
-              role="dialog"
-              aria-label="Choose minimum seating capacity"
-              className="absolute right-0 bottom-[calc(100%+12px)] z-40 w-[264px] rounded-2xl bg-white border border-[#0B1528]/12 shadow-[0_24px_60px_rgba(11,21,40,0.22)] p-4 text-[#0B1528] space-y-3"
-            >
+          <AnimatePresence>
+            {openPopover === 'people' && (
+              <motion.div
+                role="dialog"
+                aria-label="Choose minimum seating capacity"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 12, scale: 0.94 }
+                }
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1 }
+                    : { opacity: 1, y: 0, scale: 1 }
+                }
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 8, scale: 0.95 }
+                }
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.12 }
+                    : { type: 'spring', stiffness: 420, damping: 30, bounce: 0.14 }
+                }
+                style={{ transformOrigin: 'bottom right' }}
+                className="absolute right-0 bottom-[calc(100%+12px)] z-40 w-[264px] rounded-2xl bg-white border border-[#0B1528]/12 shadow-[0_24px_60px_rgba(11,21,40,0.22)] p-4 text-[#0B1528] space-y-3"
+              >
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold text-[#0B1528] block">Attendees</span>
@@ -411,8 +458,9 @@ export const FloatingSearchBar: React.FC<FloatingSearchBarProps> = ({
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Button with visible text "Search facilities" */}

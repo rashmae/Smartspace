@@ -8,21 +8,50 @@ import SmartSpaceLogo from '../components/SmartSpaceLogo';
 import { FacilityDirectory } from '../components/FacilityDirectory';
 import { BookingForm, PrefilledBookingSlot } from '../components/BookingForm';
 import { MyBookingsView } from '../components/MyBookingsView';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  FloatingPanelBody,
+  FloatingPanelButton,
+  FloatingPanelCloseButton,
+  FloatingPanelContent,
+  FloatingPanelFooter,
+  FloatingPanelHeader,
+  FloatingPanelRoot,
+  FloatingPanelTrigger,
+} from '../components/ui/floating-panel';
+import {
+  GlassyBadge,
+  GlassyCounter,
+  GlassyMetric,
+  GlassyPanel,
+  GlassyRingChart,
+  GlassyShell,
+  GlassyStackChart,
+  saveGlassyCsv,
+  type ChartTone,
+  type GlassyNavItem,
+  type GlassyNotificationItem,
+} from '../components/ui/glassy-dashboard';
+import {
+  ArrowDownToLine,
+  ArrowRight,
+  ArrowUpRight,
   Building2,
   CalendarCheck,
+  CheckCircle2,
   Clock,
-  User,
+  Compass,
+  Filter,
+  LayoutDashboard,
+  ListChecks,
   LogOut,
+  Plus,
+  Search,
+  ShieldCheck,
+  User,
+  Users,
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  Plus,
-  Compass,
-  Info,
-  ChevronRight,
-  ShieldCheck,
 } from 'lucide-react';
 
 interface EndUserPortalProps {
@@ -48,8 +77,13 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
   const { recordFormConsent } = useConsent();
 
   // Internal dashboard sub-view
-  const [activeTab, setActiveTab] = useState<'directory' | 'new-booking' | 'my-reservations' | 'profile'>('directory');
+  const [activeTab, setActiveTab] = useState<'overview' | 'directory' | 'new-booking' | 'my-reservations' | 'profile'>(
+    'overview'
+  );
   const [prefilledBookingSlot, setPrefilledBookingSlot] = useState<PrefilledBookingSlot | null>(null);
+  const [activitySearch, setActivitySearch] = useState('');
+  const [activityStatusFilter, setActivityStatusFilter] = useState('All statuses');
+  const prefersReducedMotion = useReducedMotion();
 
   // Synchronize internal tab when external components call setActiveView
   React.useEffect(() => {
@@ -448,170 +482,469 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
   }
 
   // -------------------------------------------------------------
-  // 3. NOTION-INSPIRED END-USER WORKSPACE (/user/dashboard)
+  // 3. SPATIAL GLASSY END-USER WORKSPACE (/user/dashboard)
   // -------------------------------------------------------------
-  const navItems: {
-    id: 'directory' | 'new-booking' | 'my-reservations' | 'profile';
-    label: string;
-    icon: React.ReactNode;
-    badge?: number;
-  }[] = [
-    { id: 'directory', label: 'Facility Directory', icon: <Compass className="w-4 h-4" /> },
-    { id: 'new-booking', label: 'Book a Space', icon: <CalendarCheck className="w-4 h-4" /> },
+  const navItems: GlassyNavItem<'overview' | 'directory' | 'new-booking' | 'my-reservations' | 'profile'>[] = [
+    {
+      id: 'overview',
+      label: 'Command Center',
+      shortLabel: 'Overview',
+      description: 'Real-time reservation status, campus space availability, and recent requests.',
+      prompt: 'Show my reservation status and available spaces.',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'directory',
+      label: 'Facility Directory',
+      shortLabel: 'Spaces',
+      description: 'Inspect campus venues, 3D spatial layouts, and live Gantt availability schedules.',
+      prompt: 'Find an available campus auditorium or lab.',
+      icon: Compass,
+    },
+    {
+      id: 'new-booking',
+      label: 'Book a Space',
+      shortLabel: 'Book',
+      description: 'Submit a conflict-checked facility reservation request for administrative clearance.',
+      prompt: 'Start a new campus reservation request.',
+      icon: CalendarCheck,
+    },
     {
       id: 'my-reservations',
       label: 'My Reservations',
-      icon: <Clock className="w-4 h-4" />,
+      shortLabel: 'Bookings',
+      description: 'Track submitted permits, review schedules, and download digital entry passes.',
+      prompt: 'Check status of my pending permits.',
+      icon: Clock,
       badge: userBookings.length > 0 ? userBookings.length : undefined,
     },
-    { id: 'profile', label: 'Account Profile', icon: <User className="w-4 h-4" /> },
+    {
+      id: 'profile',
+      label: 'Account Profile',
+      shortLabel: 'Profile',
+      description: 'Verified institutional identity, campus affiliation, and submission summary.',
+      prompt: 'View my campus requester profile.',
+      icon: User,
+    },
   ];
 
-  const activePageTitle = navItems.find((n) => n.id === activeTab)?.label || 'Workspace';
+  const approvedCount = userBookings.filter((b) => b.status === 'approved').length;
+  const pendingCount = userBookings.filter((b) => b.status === 'pending').length;
+  const rejectedCount = userBookings.filter((b) => b.status === 'rejected').length;
+  const totalAttendees = userBookings.reduce((sum, b) => sum + (b.attendees || 0), 0);
+
+  const venueCapacitySegments = (() => {
+    const counts = new Map<string, number>();
+    const relevantBookings = userBookings;
+    if (relevantBookings.length > 0) {
+      for (const b of relevantBookings) {
+        const key = b.status === 'approved' ? 'Approved' : b.status === 'pending' ? 'Pending' : 'Rejected';
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      return [
+        { label: 'Approved', value: counts.get('Approved') || 0, tone: 'teal' as ChartTone },
+        { label: 'Pending', value: counts.get('Pending') || 0, tone: 'ochre' as ChartTone },
+        { label: 'Rejected', value: counts.get('Rejected') || 0, tone: 'coral' as ChartTone },
+      ];
+    }
+    return [
+      { label: 'Approved', value: 1, tone: 'teal' as ChartTone },
+      { label: 'Pending', value: 0, tone: 'ochre' as ChartTone },
+      { label: 'Rejected', value: 0, tone: 'coral' as ChartTone },
+    ];
+  })();
+
+  const scheduleBars = (() => {
+    const byDate = new Map<string, { approved: number; pending: number }>();
+    for (const b of userBookings) {
+      const entry = byDate.get(b.date) || { approved: 0, pending: 0 };
+      if (b.status === 'approved') entry.approved += 1;
+      else if (b.status === 'pending') entry.pending += 1;
+      byDate.set(b.date, entry);
+    }
+    const sorted = Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([date, vals]) => ({
+        label: date.slice(5),
+        lower: vals.approved,
+        upper: vals.pending,
+      }));
+
+    if (sorted.length > 0) return sorted;
+    return [
+      { label: 'Mon', lower: 0, upper: 0 },
+      { label: 'Tue', lower: 0, upper: 0 },
+      { label: 'Wed', lower: 0, upper: 0 },
+      { label: 'Thu', lower: 0, upper: 0 },
+      { label: 'Fri', lower: 0, upper: 0 },
+    ];
+  })();
+
+  const filteredActivity = userBookings.filter((b) => {
+    const statusLabel =
+      b.status === 'approved' ? 'Approved' : b.status === 'pending' ? 'Pending' : 'Rejected';
+    const matchesStatus =
+      activityStatusFilter === 'All statuses' || statusLabel === activityStatusFilter;
+    const q = activitySearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      [b.eventName, b.facilityName, b.referenceNumber, b.date, statusLabel]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
+  const notifications: GlassyNotificationItem[] = userBookings.slice(0, 6).map((b) => ({
+    id: b.id,
+    title: `${b.eventName} · ${b.status.toUpperCase()}`,
+    description: `${b.facilityName} on ${b.date} (${b.startTime}–${b.endTime})`,
+    meta: `Ref: ${b.referenceNumber}`,
+    onSelect: () => setActiveTab('my-reservations'),
+  }));
+
+  const exportUserBookingsCsv = () => {
+    saveGlassyCsv(
+      `smartspace-my-reservations-${currentInstitution.shortName.toLowerCase()}.csv`,
+      [
+        ['Reference', 'Event', 'Facility', 'Date', 'Start', 'End', 'Attendees', 'Status', 'Permit'],
+        ...userBookings.map((b) => [
+          b.referenceNumber,
+          b.eventName,
+          b.facilityName,
+          b.date,
+          b.startTime,
+          b.endTime,
+          b.attendees,
+          b.status,
+          b.permitReference || '',
+        ]),
+      ]
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-white flex font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
-      {/* NOTION-STYLE LEFT SIDEBAR (Desktop) */}
-      <aside className="hidden md:flex md:w-60 lg:w-64 shrink-0 flex-col justify-between bg-[#FBFBFA] border-r border-slate-200 sticky top-0 h-screen">
-        <div className="p-3 space-y-5 overflow-y-auto">
-          {/* Brand + Campus Switcher */}
-          <div className="px-2 pt-1 space-y-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab('directory')}
-              className="cursor-pointer hover:opacity-90 text-left whitespace-nowrap block"
+    <GlassyShell
+      workspaceTitle="SMARTSPACE"
+      workspaceSubtitle={`${currentInstitution.shortName} · ${currentInstitution.city}`}
+      navItems={navItems}
+      activeId={activeTab}
+      onSelect={(id) => {
+        setActiveTab(id);
+        if (id === 'directory') setActiveView('facilities');
+        else if (id === 'new-booking') setActiveView('new-booking');
+        else if (id === 'my-reservations') setActiveView('my-bookings');
+      }}
+      userName={currentUser?.name || 'Authorized Requester'}
+      userMeta={currentUser?.organization || 'Student Council'}
+      onSignOut={() => {
+        logout();
+        navigate('/access');
+      }}
+      onHomeClick={() => setActiveTab('overview')}
+      notifications={notifications}
+      announcement={
+        platformSettings.announcementActive && platformSettings.globalAnnouncement
+          ? platformSettings.globalAnnouncement
+          : null
+      }
+      viewKicker={
+        <>
+          <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{currentInstitution.name}</span>
+        </>
+      }
+      viewActions={
+        <>
+          <FloatingPanelRoot align="right">
+            <FloatingPanelTrigger
+              title="Quick Workspace Jump"
+              className="gd-secondary"
             >
-              <SmartSpaceLogo size={26} compact={true} showTagline={false} />
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quick Jump</span>
+            </FloatingPanelTrigger>
+            <FloatingPanelContent className="w-64">
+              <FloatingPanelHeader>Workspace Navigation</FloatingPanelHeader>
+              <FloatingPanelBody className="space-y-1 p-2">
+                <FloatingPanelButton onClick={() => setActiveTab('overview')}>
+                  <LayoutDashboard className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                  <span>Command Center</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton onClick={() => setActiveTab('directory')}>
+                  <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                  <span>Facility Directory</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton onClick={() => setActiveTab('new-booking')}>
+                  <Plus className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                  <span>Submit Reservation</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton onClick={() => setActiveTab('my-reservations')}>
+                  <CalendarCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  <span>My Bookings ({userBookings.length})</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton onClick={() => setActiveTab('profile')}>
+                  <User className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+                  <span>Account Profile</span>
+                </FloatingPanelButton>
+              </FloatingPanelBody>
+              <FloatingPanelFooter>
+                <FloatingPanelCloseButton label="Close" />
+              </FloatingPanelFooter>
+            </FloatingPanelContent>
+          </FloatingPanelRoot>
+
+          {activeTab === 'overview' && userBookings.length > 0 && (
+            <button type="button" className="gd-secondary gd-export" onClick={exportUserBookingsCsv}>
+              <ArrowDownToLine aria-hidden="true" />
+              <span>Export CSV</span>
             </button>
+          )}
 
-            <div className="p-2.5 rounded-lg bg-white border border-slate-200/90 space-y-0.5">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                <Building2 className="w-3 h-3 text-[#0077C8]" />
-                <span>Home Campus</span>
-              </div>
-              <p className="text-xs font-bold text-slate-900 truncate">
-                {currentInstitution.shortName} · {currentInstitution.city}
-              </p>
-            </div>
-          </div>
-
-          {/* Workspace Pages */}
-          <div className="space-y-1">
-            <span className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-              Workspace
-            </span>
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
-                    isActive ? 'text-slate-950' : 'text-slate-600 hover:bg-slate-200/50 hover:text-slate-900'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="user-nav-active"
-                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 bg-white border border-slate-200/90 rounded-lg shadow-2xs"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-2.5 truncate">
-                    <span className={isActive ? 'text-[#0077C8]' : 'text-slate-400'}>{item.icon}</span>
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && (
-                    <span className="relative z-10 text-[11px] font-mono tabular-nums text-slate-500">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* User Profile Footer */}
-        <div className="p-3 border-t border-slate-200 bg-[#FBFBFA] space-y-2">
-          <div className="px-2 py-1 flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {currentUser?.name ? currentUser.name.charAt(0) : 'U'}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-slate-900 truncate">
-                {currentUser?.name || 'Authorized Requester'}
-              </p>
-              <p className="text-[10px] text-slate-500 truncate">
-                {currentUser?.organization || 'Student Council'}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              navigate('/access');
-            }}
-            className="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors flex items-center gap-2 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* RIGHT WORKSPACE CANVAS */}
-      <div className="flex-1 flex flex-col min-w-0 bg-white">
-        {/* Sticky Notion Breadcrumb Header */}
-        <header className="sticky top-0 z-30 h-12 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="md:hidden shrink-0">
-              <SmartSpaceLogo size={24} compact={true} showTagline={false} />
-            </div>
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-500 min-w-0">
-              <span className="font-semibold text-slate-700 truncate">{currentInstitution.shortName}</span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-              <span className="font-semibold text-slate-950 truncate">{activePageTitle}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            {activeTab !== 'new-booking' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('new-booking')}
-                className="px-3 py-1.5 rounded-lg bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Booking</span>
-              </button>
-            )}
+          {activeTab !== 'new-booking' && (
             <button
               type="button"
               onClick={() => {
-                logout();
-                navigate('/access');
+                setActiveView('new-booking');
+                setActiveTab('new-booking');
               }}
-              className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-              title="Sign Out"
+              className="gd-primary"
             >
-              <LogOut className="w-4 h-4" />
+              <Plus aria-hidden="true" />
+              <span>New Booking</span>
             </button>
-          </div>
-        </header>
+          )}
+        </>
+      }
+      footerLeft={
+        <span>
+          SmartSpace Workspace · <strong>{currentInstitution.name}</strong>
+        </span>
+      }
+      footerRight={<span>Student organizations, faculty &amp; campus offices</span>}
+      initialTheme="light"
+    >
+      <AnimatePresence mode="wait">
+        {activeTab === 'overview' && (
+          <motion.div
+            key="eu-overview"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="gd-command-grid"
+          >
+            <GlassyPanel
+              title="My reservation permits"
+              className="gd-balance"
+              action={<span className="gd-unit">{currentInstitution.shortName}</span>}
+            >
+              <div className="gd-balance-number">
+                <GlassyCounter value={userBookings.length} />
+              </div>
+              <div className="gd-balance-change">
+                <span className="gd-delta">
+                  <ArrowUpRight aria-hidden="true" />
+                  {approvedCount} approved
+                </span>
+                <span>{pendingCount} pending clearance</span>
+              </div>
+              <div className="gd-balance-actions">
+                <button
+                  type="button"
+                  className="gd-primary"
+                  onClick={() => {
+                    setActiveView('facilities');
+                    setActiveTab('directory');
+                  }}
+                >
+                  Browse spaces <ArrowUpRight aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="gd-secondary"
+                  onClick={() => {
+                    setActiveView('my-bookings');
+                    setActiveTab('my-reservations');
+                  }}
+                >
+                  View bookings <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+              <div className="gd-streams" aria-label="Reservation status breakdown">
+                <div>
+                  <span>Approved</span>
+                  <strong>{approvedCount}</strong>
+                </div>
+                <div>
+                  <span>Pending</span>
+                  <strong>{pendingCount}</strong>
+                </div>
+                <div>
+                  <span>Rejected</span>
+                  <strong>{rejectedCount}</strong>
+                </div>
+              </div>
+            </GlassyPanel>
 
-        {platformSettings.announcementActive && platformSettings.globalAnnouncement && (
-          <div className="bg-[#FAF9F6] text-slate-800 px-4 py-2 text-xs flex items-center justify-center gap-2 border-b border-slate-200">
-            <Info className="w-3.5 h-3.5 text-[#0077C8] shrink-0" />
-            <span className="font-medium">{platformSettings.globalAnnouncement}</span>
-          </div>
+            <div className="gd-summary">
+              <GlassyMetric
+                title="Confirmed permits"
+                icon={<CheckCircle2 />}
+                value={approvedCount}
+                detail="ready for entry"
+                tone="teal"
+              />
+              <GlassyMetric
+                title="Pending review"
+                icon={<Clock />}
+                value={pendingCount}
+                detail="awaiting admin"
+              />
+              <GlassyMetric
+                title="Expected guests"
+                icon={<Users />}
+                value={totalAttendees}
+                detail="across your events"
+              />
+              <GlassyMetric
+                title="Needs attention"
+                icon={<ListChecks />}
+                value={rejectedCount}
+                detail="declined requests"
+                tone={rejectedCount > 0 ? 'coral' : undefined}
+              />
+            </div>
+
+            <GlassyPanel
+              title="Reservation timeline"
+              subtitle="Confirmed and pending requests by scheduled date"
+              className="gd-command-chart"
+            >
+              <GlassyStackChart
+                items={scheduleBars}
+                labels={['Approved', 'Pending']}
+                tones={['teal', 'ochre']}
+                title="Your reservation timeline"
+              />
+            </GlassyPanel>
+
+            <div className="gd-command-side">
+              <GlassyPanel title="Permit outcome mix" className="gd-capacity">
+                <GlassyRingChart
+                  segments={venueCapacitySegments}
+                  totalValue={userBookings.length}
+                  totalLabel="Requests"
+                  ariaLabel="Reservation outcome distribution"
+                />
+              </GlassyPanel>
+
+              <GlassyPanel title="Quick booking" subtitle="Reserve a venue with live conflict checks" className="gd-approvals">
+                <div className="gd-approval-content">
+                  <span className="gd-list-icon">
+                    <CalendarCheck aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>Gantt Schedule Explorer</strong>
+                    <small>Inspect 7 AM – 8 PM room availability</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="gd-icon-button"
+                    aria-label="Open Facility Directory"
+                    onClick={() => {
+                      setActiveView('facilities');
+                      setActiveTab('directory');
+                    }}
+                  >
+                    <ArrowUpRight aria-hidden="true" />
+                  </button>
+                </div>
+              </GlassyPanel>
+            </div>
+
+            <GlassyPanel
+              title="Recent reservation activity"
+              className="gd-activity"
+              action={
+                <div className="gd-table-tools">
+                  <label className="gd-search">
+                    <Search aria-hidden="true" />
+                    <input
+                      type="search"
+                      placeholder="Search bookings"
+                      aria-label="Search bookings"
+                      value={activitySearch}
+                      onChange={(event) => setActivitySearch(event.target.value)}
+                    />
+                  </label>
+                  <label className="gd-filter">
+                    <Filter aria-hidden="true" />
+                    <select
+                      aria-label="Filter reservation status"
+                      value={activityStatusFilter}
+                      onChange={(event) => setActivityStatusFilter(event.target.value)}
+                    >
+                      {['All statuses', 'Approved', 'Pending', 'Rejected'].map((item) => (
+                        <option key={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              }
+            >
+              <div className="gd-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Event</th>
+                      <th scope="col">Facility</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Schedule</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredActivity.slice(0, 6).map((b) => {
+                      const statusText =
+                        b.status === 'approved'
+                          ? 'Approved'
+                          : b.status === 'pending'
+                          ? 'Pending'
+                          : 'Rejected';
+                      return (
+                        <tr key={b.id}>
+                          <td>{b.eventName}</td>
+                          <td>{b.facilityName}</td>
+                          <td>
+                            <GlassyBadge status={statusText} />
+                          </td>
+                          <td>
+                            {b.date} · {b.startTime}–{b.endTime}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {filteredActivity.length === 0 && (
+                <p className="gd-empty" role="status">
+                  No reservations match your filter. Click “New Booking” to reserve a campus space.
+                </p>
+              )}
+            </GlassyPanel>
+          </motion.div>
         )}
 
-        {/* Main Content Canvas */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 pb-24 md:pb-12">
-          {activeTab === 'directory' && (
+        {activeTab === 'directory' && (
+          <motion.div
+            key="eu-directory"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
             <FacilityDirectory
               onRequestBookingWithSlot={(facility, initialDate, startTime, endTime) => {
                 setSelectedFacility(facility);
@@ -629,112 +962,108 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
                 setActiveTab('new-booking');
               }}
             />
-          )}
-          {activeTab === 'new-booking' && <BookingForm prefilledSlot={prefilledBookingSlot} />}
-          {activeTab === 'my-reservations' && <MyBookingsView />}
-          {activeTab === 'profile' && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 max-w-2xl mx-auto shadow-2xs space-y-6">
-              <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
-                <div className="w-14 h-14 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-xl">
-                  {currentUser?.name ? currentUser.name.charAt(0) : 'U'}
+          </motion.div>
+        )}
+
+        {activeTab === 'new-booking' && (
+          <motion.div
+            key="eu-new-booking"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            <BookingForm prefilledSlot={prefilledBookingSlot} />
+          </motion.div>
+        )}
+
+        {activeTab === 'my-reservations' && (
+          <motion.div
+            key="eu-my-reservations"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            <MyBookingsView />
+          </motion.div>
+        )}
+
+        {activeTab === 'profile' && (
+          <motion.div
+            key="eu-profile"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+            className="max-w-2xl mx-auto"
+          >
+            <GlassyPanel
+              title={currentUser?.name || 'End-User Account'}
+              subtitle={`${currentUser?.email || 'user@university.edu.ph'} · ${
+                currentUser?.role === 'faculty' ? 'Faculty Member' : 'Student Requester'
+              }`}
+              action={<GlassyBadge status="Active & Verified" tone="teal" />}
+            >
+              <div className="space-y-4">
+                <div className="flex items-center gap-4 pb-4 border-b border-[var(--gd-line)]">
+                  <div
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center font-extrabold text-xl shrink-0"
+                    style={{ background: 'var(--gd-primary)', color: 'var(--gd-primary-ink)' }}
+                  >
+                    {currentUser?.name ? currentUser.name.charAt(0).toUpperCase() : 'U'}
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--gd-muted)' }}>
+                    Authenticated via Firebase Google Sign-In under{' '}
+                    <strong style={{ color: 'var(--gd-ink)' }}>{currentInstitution.name}</strong>.
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <h2 className="text-xl font-extrabold text-slate-950">
-                    {currentUser?.name || 'End-User Account'}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {currentUser?.email || 'user@university.edu.ph'} ·{' '}
-                    {currentUser?.role === 'faculty' ? 'Faculty Member' : 'Student Requester'}
-                  </p>
+
+                <div className="divide-y divide-[var(--gd-line)] text-xs">
+                  <div className="flex justify-between py-3 gap-4">
+                    <span style={{ color: 'var(--gd-muted)' }}>Active Institution</span>
+                    <span className="font-bold text-right">{currentInstitution.name}</span>
+                  </div>
+                  <div className="flex justify-between py-3 gap-4">
+                    <span style={{ color: 'var(--gd-muted)' }}>Organization / Dept</span>
+                    <span className="font-bold text-right">
+                      {currentUser?.organization || 'Supreme Student Council'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-3 gap-4">
+                    <span style={{ color: 'var(--gd-muted)' }}>Total Bookings Submitted</span>
+                    <span className="font-bold tabular-nums">{userBookings.length} Requests</span>
+                  </div>
+                </div>
+
+                <div className="pt-3 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveView('new-booking');
+                      setActiveTab('new-booking');
+                    }}
+                    className="gd-primary flex-1"
+                  >
+                    Submit New Reservation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      logout();
+                      navigate('/access');
+                    }}
+                    className="gd-secondary"
+                  >
+                    <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Sign Out</span>
+                  </button>
                 </div>
               </div>
-
-              <div className="divide-y divide-slate-100 text-xs">
-                <div className="flex justify-between py-3">
-                  <span className="text-slate-500 font-medium">Active Institution</span>
-                  <span className="font-semibold text-slate-900">{currentInstitution.name}</span>
-                </div>
-                <div className="flex justify-between py-3">
-                  <span className="text-slate-500 font-medium">Organization / Dept</span>
-                  <span className="font-semibold text-slate-900">
-                    {currentUser?.organization || 'Supreme Student Council'}
-                  </span>
-                </div>
-                <div className="flex justify-between py-3">
-                  <span className="text-slate-500 font-medium">Total Bookings Submitted</span>
-                  <span className="font-semibold text-[#0077C8] tabular-nums">
-                    {userBookings.length} Requests
-                  </span>
-                </div>
-                <div className="flex justify-between py-3">
-                  <span className="text-slate-500 font-medium">Account Status</span>
-                  <span className="font-semibold text-emerald-700">Active & Verified</span>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('new-booking')}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs cursor-pointer text-center min-h-[44px]"
-                >
-                  Submit New Reservation
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    logout();
-                    navigate('/access');
-                  }}
-                  className="py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs cursor-pointer min-h-[44px]"
-                >
-                  Sign Out
-                </button>
-              </div>
-            </div>
-          )}
-        </main>
-
-        {/* Mobile Bottom Navigation Bar */}
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`relative flex flex-col items-center gap-0.5 p-1 rounded-lg cursor-pointer min-w-[60px] min-h-[44px] justify-center ${
-                  isActive ? 'text-[#0077C8] font-bold' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {item.icon}
-                <span className="text-[10px] truncate max-w-[70px]">
-                  {item.id === 'directory'
-                    ? 'Facilities'
-                    : item.id === 'new-booking'
-                    ? 'Book Space'
-                    : item.id === 'my-reservations'
-                    ? 'Bookings'
-                    : 'Profile'}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Footer */}
-        <footer className="bg-white border-t border-slate-200 py-5 text-xs text-slate-500 mb-14 md:mb-0">
-          <div className="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]">
-            <p>
-              SmartSpace Workspace · Institution: <strong className="text-slate-700">{currentInstitution.name}</strong>
-            </p>
-            <p className="text-slate-400">
-              Dedicated portal for student organizations, faculty &amp; authorized campus offices.
-            </p>
-          </div>
-        </footer>
-      </div>
-    </div>
+            </GlassyPanel>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </GlassyShell>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { useConsent } from '../context/ConsentContext';
 import { BUSINESS_CONFIG } from '../config/business';
@@ -24,6 +25,7 @@ const DEMO_CONSENT_TEXT =
 export const DemoRequestModal: React.FC = () => {
   const { isDemoModalOpen, setIsDemoModalOpen, submitDemoRequest } = useApp();
   const { recordFormConsent } = useConsent();
+  const prefersReducedMotion = useReducedMotion();
 
   const [institutionName, setInstitutionName] = useState('');
   const [institutionType, setInstitutionType] = useState('State University');
@@ -93,8 +95,6 @@ export const DemoRequestModal: React.FC = () => {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isDemoModalOpen, setIsDemoModalOpen]);
 
-  if (!isDemoModalOpen) return null;
-
   const handleClose = () => {
     setIsDemoModalOpen(false);
     setSubmitted(false);
@@ -163,20 +163,48 @@ export const DemoRequestModal: React.FC = () => {
   };
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="demo-modal-title"
-      >
+    <AnimatePresence>
+      {isDemoModalOpen && (
+        <motion.div
+          key="demo-modal-backdrop"
+          role="presentation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0.1 : 0.2 }}
+          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
+        >
+          <motion.div
+            key="demo-modal-dialog"
+            ref={dialogRef}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.94, y: 18 }
+            }
+            animate={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 1, scale: 1, y: 0 }
+            }
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.95, y: 12 }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.12 }
+                : { type: 'spring', stiffness: 380, damping: 30, bounce: 0.12 }
+            }
+            className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-modal-title"
+          >
         {/* Modal Header */}
         <div className="px-6 sm:px-8 pt-6 pb-4 bg-gradient-to-r from-purple-900 via-indigo-900 to-purple-950 text-white relative">
           <button
@@ -506,7 +534,9 @@ export const DemoRequestModal: React.FC = () => {
             </form>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

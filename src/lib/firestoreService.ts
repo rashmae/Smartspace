@@ -40,10 +40,21 @@ const COLLECTIONS = {
   DEMO_REQUESTS: 'demoRequests',
   USERS: 'registeredUsers',
   SETTINGS: 'platformSettings',
-  FACILITY_HANDLERS: 'facilityHandlers',
-  FACILITY_ASSIGNMENTS: 'facilityAssignments',
-  FACILITY_APPROVAL_LOGS: 'facilityApprovalLogs',
 };
+
+const SETTINGS_DOCS = {
+  GLOBAL: 'global',
+  FACILITY_HANDLERS: 'facility_handlers',
+  FACILITY_ASSIGNMENTS: 'facility_assignments',
+  FACILITY_APPROVAL_LOGS: 'facility_approval_logs',
+  AI_WORKFLOWS: 'ai_workflows',
+  AI_AUTOMATION_JOBS: 'ai_automation_jobs',
+  EMAIL_DELIVERY_RECORDS: 'email_delivery_records',
+};
+
+function sanitizeForFirestore<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
 
 const BOOTSTRAPPED_SUPER_ADMIN_EMAILS = new Set([
   'leahansay19@gmail.com',
@@ -118,13 +129,14 @@ export async function getUserAccountProfileFromCloud(
 export async function getFacilityHandlerProfileFromCloud(
   email?: string | null
 ): Promise<FacilityHandler | null> {
-  if (!getVerifiedAuthUser() || !email) return null;
+  const user = getVerifiedAuthUser();
+  if (!user || !email || !isBootstrappedSuperAdminEmail(user.email)) return null;
   try {
     const cleanEmail = email.trim().toLowerCase();
-    const q = query(collection(db, COLLECTIONS.FACILITY_HANDLERS), where('email', '==', cleanEmail));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      return snap.docs[0].data() as FacilityHandler;
+    const snap = await getDoc(doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_HANDLERS));
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      const handlers = snap.data().items as FacilityHandler[];
+      return handlers.find((h) => h.email?.trim().toLowerCase() === cleanEmail) || null;
     }
     return null;
   } catch {
@@ -351,119 +363,193 @@ export async function saveSettingsToCloud(settings: PlatformSettings): Promise<v
 }
 
 // ==========================================
-// 8. FACILITY HANDLERS (Dedicated Collection)
+// 8. FACILITY HANDLERS (Admin-Managed PlatformSettings Doc)
 // ==========================================
 export async function getFacilityHandlersFromCloud(): Promise<FacilityHandler[] | null> {
   const user = getVerifiedAuthUser();
-  if (!user) return null;
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return null;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_HANDLERS}`;
   try {
-    const email = (user.email || '').trim().toLowerCase();
-    const q = isBootstrappedSuperAdminEmail(email)
-      ? collection(db, COLLECTIONS.FACILITY_HANDLERS)
-      : query(collection(db, COLLECTIONS.FACILITY_HANDLERS), where('email', '==', email));
-    const snap = await getDocs(q);
-    const items: FacilityHandler[] = [];
-    snap.forEach((d) => items.push(d.data() as FacilityHandler));
-    return items;
+    const snap = await getDoc(doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_HANDLERS));
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      return snap.data().items as FacilityHandler[];
+    }
+    return null;
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, COLLECTIONS.FACILITY_HANDLERS);
-  }
-}
-
-export async function saveFacilityHandlerToCloud(handler: FacilityHandler): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  const path = `${COLLECTIONS.FACILITY_HANDLERS}/${handler.id}`;
-  try {
-    await setDoc(doc(db, COLLECTIONS.FACILITY_HANDLERS, handler.id), handler, { merge: true });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
+    handleFirestoreError(err, OperationType.GET, path);
   }
 }
 
 export async function saveFacilityHandlersToCloud(handlers: FacilityHandler[]): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  for (const handler of handlers) {
-    await saveFacilityHandlerToCloud(handler);
-  }
-}
-
-export async function deleteFacilityHandlerFromCloud(handlerId: string): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  const path = `${COLLECTIONS.FACILITY_HANDLERS}/${handlerId}`;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.FACILITY_HANDLERS, handlerId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
-}
-
-// ==========================================
-// 9. FACILITY ASSIGNMENTS (Dedicated Collection)
-// ==========================================
-export async function getFacilityAssignmentsFromCloud(): Promise<FacilityAssignment[] | null> {
   const user = getVerifiedAuthUser();
-  if (!user) return null;
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_HANDLERS}`;
   try {
-    const email = (user.email || '').trim().toLowerCase();
-    const q = isBootstrappedSuperAdminEmail(email)
-      ? collection(db, COLLECTIONS.FACILITY_ASSIGNMENTS)
-      : query(collection(db, COLLECTIONS.FACILITY_ASSIGNMENTS), where('handlerEmail', '==', email));
-    const snap = await getDocs(q);
-    const items: FacilityAssignment[] = [];
-    snap.forEach((d) => items.push(d.data() as FacilityAssignment));
-    return items;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, COLLECTIONS.FACILITY_ASSIGNMENTS);
-  }
-}
-
-export async function saveFacilityAssignmentToCloud(asgn: FacilityAssignment): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  const path = `${COLLECTIONS.FACILITY_ASSIGNMENTS}/${asgn.id}`;
-  try {
-    await setDoc(doc(db, COLLECTIONS.FACILITY_ASSIGNMENTS, asgn.id), asgn, { merge: true });
+    await setDoc(
+      doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_HANDLERS),
+      {
+        id: SETTINGS_DOCS.FACILITY_HANDLERS,
+        items: sanitizeForFirestore(handlers.slice(0, 500)),
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
-export async function deleteFacilityAssignmentFromCloud(assignmentId: string): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  const path = `${COLLECTIONS.FACILITY_ASSIGNMENTS}/${assignmentId}`;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.FACILITY_ASSIGNMENTS, assignmentId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
+export async function saveFacilityHandlerToCloud(
+  handler: FacilityHandler,
+  allHandlers?: FacilityHandler[]
+): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  if (allHandlers) {
+    await saveFacilityHandlersToCloud(allHandlers);
+    return;
   }
+  const existing = (await getFacilityHandlersFromCloud()) || [];
+  const next = existing.some((h) => h.id === handler.id)
+    ? existing.map((h) => (h.id === handler.id ? handler : h))
+    : [handler, ...existing];
+  await saveFacilityHandlersToCloud(next);
+}
+
+export async function deleteFacilityHandlerFromCloud(
+  handlerId: string,
+  remainingHandlers?: FacilityHandler[]
+): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  if (remainingHandlers) {
+    await saveFacilityHandlersToCloud(remainingHandlers);
+    return;
+  }
+  const existing = (await getFacilityHandlersFromCloud()) || [];
+  const next = existing.filter((h) => h.id !== handlerId);
+  await saveFacilityHandlersToCloud(next);
 }
 
 // ==========================================
-// 10. FACILITY APPROVAL LOGS (Dedicated Immutable Audit Collection)
+// 9. FACILITY ASSIGNMENTS (Admin-Managed PlatformSettings Doc)
+// ==========================================
+export async function getFacilityAssignmentsFromCloud(): Promise<FacilityAssignment[] | null> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return null;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_ASSIGNMENTS}`;
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_ASSIGNMENTS));
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      return snap.data().items as FacilityAssignment[];
+    }
+    return null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function saveFacilityAssignmentsToCloud(assignments: FacilityAssignment[]): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_ASSIGNMENTS}`;
+  try {
+    await setDoc(
+      doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_ASSIGNMENTS),
+      {
+        id: SETTINGS_DOCS.FACILITY_ASSIGNMENTS,
+        items: sanitizeForFirestore(assignments.slice(0, 500)),
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function saveFacilityAssignmentToCloud(
+  asgn: FacilityAssignment,
+  allAssignments?: FacilityAssignment[]
+): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  if (allAssignments) {
+    await saveFacilityAssignmentsToCloud(allAssignments);
+    return;
+  }
+  const existing = (await getFacilityAssignmentsFromCloud()) || [];
+  const next = existing.some((a) => a.id === asgn.id)
+    ? existing.map((a) => (a.id === asgn.id ? asgn : a))
+    : [asgn, ...existing];
+  await saveFacilityAssignmentsToCloud(next);
+}
+
+export async function deleteFacilityAssignmentFromCloud(
+  assignmentId: string,
+  remainingAssignments?: FacilityAssignment[]
+): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  if (remainingAssignments) {
+    await saveFacilityAssignmentsToCloud(remainingAssignments);
+    return;
+  }
+  const existing = (await getFacilityAssignmentsFromCloud()) || [];
+  const next = existing.filter((a) => a.id !== assignmentId);
+  await saveFacilityAssignmentsToCloud(next);
+}
+
+// ==========================================
+// 10. FACILITY APPROVAL LOGS (Admin-Managed PlatformSettings Doc)
 // ==========================================
 export async function getFacilityApprovalLogsFromCloud(): Promise<FacilityApprovalLog[] | null> {
   const user = getVerifiedAuthUser();
-  if (!user) return null;
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return null;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_APPROVAL_LOGS}`;
   try {
-    const q = isBootstrappedSuperAdminEmail(user.email)
-      ? collection(db, COLLECTIONS.FACILITY_APPROVAL_LOGS)
-      : query(collection(db, COLLECTIONS.FACILITY_APPROVAL_LOGS), where('handlerUserId', '==', user.uid));
-    const snap = await getDocs(q);
-    const items: FacilityApprovalLog[] = [];
-    snap.forEach((d) => items.push(d.data() as FacilityApprovalLog));
-    return items;
+    const snap = await getDoc(doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_APPROVAL_LOGS));
+    if (snap.exists() && Array.isArray(snap.data()?.items)) {
+      return snap.data().items as FacilityApprovalLog[];
+    }
+    return null;
   } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, COLLECTIONS.FACILITY_APPROVAL_LOGS);
+    handleFirestoreError(err, OperationType.GET, path);
   }
 }
 
-export async function saveFacilityApprovalLogToCloud(log: FacilityApprovalLog): Promise<void> {
-  if (!getVerifiedAuthUser()) return;
-  const path = `${COLLECTIONS.FACILITY_APPROVAL_LOGS}/${log.id}`;
+export async function saveFacilityApprovalLogsToCloud(logs: FacilityApprovalLog[]): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  const path = `${COLLECTIONS.SETTINGS}/${SETTINGS_DOCS.FACILITY_APPROVAL_LOGS}`;
   try {
-    await setDoc(doc(db, COLLECTIONS.FACILITY_APPROVAL_LOGS, log.id), log);
+    await setDoc(
+      doc(db, COLLECTIONS.SETTINGS, SETTINGS_DOCS.FACILITY_APPROVAL_LOGS),
+      {
+        id: SETTINGS_DOCS.FACILITY_APPROVAL_LOGS,
+        items: sanitizeForFirestore(logs.slice(0, 500)),
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
+}
+
+export async function saveFacilityApprovalLogToCloud(
+  log: FacilityApprovalLog,
+  allLogs?: FacilityApprovalLog[]
+): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user || !isBootstrappedSuperAdminEmail(user.email)) return;
+  if (allLogs) {
+    await saveFacilityApprovalLogsToCloud(allLogs);
+    return;
+  }
+  const existing = (await getFacilityApprovalLogsFromCloud()) || [];
+  const next = [log, ...existing.filter((l) => l.id !== log.id)];
+  await saveFacilityApprovalLogsToCloud(next);
 }
 
 // ==========================================
@@ -589,17 +675,13 @@ export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: 
       await setDoc(doc(db, COLLECTIONS.INSTITUTIONS, inst.id), inst);
     }
     for (const fac of INITIAL_FACILITIES) {
-      await setDoc(doc(db, COLLECTIONS.FACILITIES, fac.id), fac);
+      await setDoc(doc(db, COLLECTIONS.FACILITIES, fac.id), sanitizeForFirestore(fac));
     }
     for (const b of INITIAL_BOOKINGS) {
-      await setDoc(doc(db, COLLECTIONS.BOOKINGS, b.id), b);
+      await setDoc(doc(db, COLLECTIONS.BOOKINGS, b.id), sanitizeForFirestore(b));
     }
-    for (const h of INITIAL_FACILITY_HANDLERS) {
-      await setDoc(doc(db, COLLECTIONS.FACILITY_HANDLERS, h.id), h);
-    }
-    for (const a of INITIAL_FACILITY_ASSIGNMENTS) {
-      await setDoc(doc(db, COLLECTIONS.FACILITY_ASSIGNMENTS, a.id), a);
-    }
+    await saveFacilityHandlersToCloud(INITIAL_FACILITY_HANDLERS);
+    await saveFacilityAssignmentsToCloud(INITIAL_FACILITY_ASSIGNMENTS);
 
     return {
       seeded: true,

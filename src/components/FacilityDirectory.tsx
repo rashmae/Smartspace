@@ -3,8 +3,18 @@ import { Facility, FacilityType, Institution } from '../types';
 import { useApp } from '../context/AppContext';
 import { FacilityDetailModal } from './FacilityDetailModal';
 import { ResilientImage } from './ResilientImage';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { SpringSurface } from './MotionPrimitives';
+import {
+  FloatingPanelBody,
+  FloatingPanelButton,
+  FloatingPanelCloseButton,
+  FloatingPanelContent,
+  FloatingPanelFooter,
+  FloatingPanelHeader,
+  FloatingPanelRoot,
+  FloatingPanelTrigger,
+} from './ui/floating-panel';
 import {
   Search,
   Users,
@@ -52,6 +62,7 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
   const [capacityFilter, setCapacityFilter] = useState<string>('All');
   const [showUniversityShowcase, setShowUniversityShowcase] = useState(true);
   const [detailModalFacility, setDetailModalFacility] = useState<Facility | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const facilityCategories: { id: 'All' | FacilityType; label: string; icon: React.ReactNode }[] = [
     { id: 'All', label: 'All Spaces', icon: <LayoutGrid className="w-4 h-4" /> },
@@ -156,9 +167,49 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
           </p>
         </div>
 
-        <div className="lg:max-w-sm border-l border-slate-200 pl-4 text-xs text-slate-500 leading-relaxed">
-          <span className="font-semibold text-slate-800 block mb-0.5">Inter-Campus Policy</span>
-          Partner universities accept external organization requests subject to host administrator clearance. Internal-only spaces are clearly noted.
+        <div className="lg:max-w-sm border-l border-slate-200 pl-4 text-xs text-slate-500 leading-relaxed space-y-2.5">
+          <div>
+            <span className="font-semibold text-slate-800 block mb-0.5">Inter-Campus Policy</span>
+            Partner universities accept external organization requests subject to host administrator clearance. Internal-only spaces are clearly noted.
+          </div>
+          <FloatingPanelRoot align="right">
+            <FloatingPanelTrigger
+              title="Campus Policy & Quick Filter"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+              <span>Policy Guide &amp; Quick Filters</span>
+            </FloatingPanelTrigger>
+            <FloatingPanelContent className="w-72">
+              <FloatingPanelHeader>
+                Inter-Campus Access Quick Filter
+              </FloatingPanelHeader>
+              <FloatingPanelBody className="space-y-1.5 p-2.5">
+                <FloatingPanelButton
+                  onClick={() => setSelectedUniversity(currentInstitution.id)}
+                >
+                  <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                  <span>Show Home Campus ({currentInstitution.shortName})</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton
+                  onClick={() => {
+                    setSelectedUniversity('all');
+                    setCapacityFilter('100+');
+                  }}
+                >
+                  <Users className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  <span>Large Venues (100+ seats)</span>
+                </FloatingPanelButton>
+                <FloatingPanelButton onClick={clearAllFilters}>
+                  <LayoutGrid className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+                  <span>Show All Participating Campuses</span>
+                </FloatingPanelButton>
+              </FloatingPanelBody>
+              <FloatingPanelFooter>
+                <FloatingPanelCloseButton label="Close" />
+              </FloatingPanelFooter>
+            </FloatingPanelContent>
+          </FloatingPanelRoot>
         </div>
       </div>
 
@@ -304,8 +355,16 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
         </div>
 
         {/* Participating Campus Selector Strip (Hairline 1px Matrix, Zero Pill Clutter) */}
+        <AnimatePresence initial={false}>
         {showUniversityShowcase && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 bg-slate-200 gap-px rounded-xl overflow-hidden border border-slate-200">
+          <motion.div
+            key="campus-showcase-strip"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 bg-slate-200 gap-px rounded-xl overflow-hidden border border-slate-200"
+          >
             {allInstitutions.map((inst) => {
               const facCount = allFacilities.filter((f) => f.institutionId === inst.id).length;
               const isSelected = selectedUniversity === inst.id;
@@ -353,8 +412,9 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
                 </button>
               );
             })}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {/* 3. LINEAR ARCHITECTURAL FACILITY GRID */}
@@ -499,13 +559,11 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
       )}
 
       {/* Facility Detail Modal */}
-      {detailModalFacility && (
-        <FacilityDetailModal
-          facility={detailModalFacility}
-          onClose={() => setDetailModalFacility(null)}
-          onBookNow={handleBookNow}
-        />
-      )}
+      <FacilityDetailModal
+        facility={detailModalFacility}
+        onClose={() => setDetailModalFacility(null)}
+        onBookNow={handleBookNow}
+      />
     </div>
   );
 };

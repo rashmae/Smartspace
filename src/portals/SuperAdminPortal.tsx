@@ -1,17 +1,57 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { useApp } from '../context/AppContext';
+import { BUSINESS_CONFIG } from '../config/business';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
-import { SuperAdminView } from '../components/SuperAdminView';
+import { SuperAdminView, SuperAdminSectionId } from '../components/SuperAdminView';
+import {
+  FloatingPanelBody,
+  FloatingPanelButton,
+  FloatingPanelCloseButton,
+  FloatingPanelContent,
+  FloatingPanelFooter,
+  FloatingPanelHeader,
+  FloatingPanelRoot,
+  FloatingPanelTrigger,
+} from '../components/ui/floating-panel';
+import {
+  ChartTone,
+  GlassyBadge,
+  GlassyCounter,
+  GlassyMetric,
+  GlassyNavItem,
+  GlassyNotificationItem,
+  GlassyPanel,
+  GlassyRingChart,
+  GlassyShell,
+  GlassyStackChart,
+  saveGlassyCsv,
+} from '../components/ui/glassy-dashboard';
 import {
   ShieldCheck,
   Lock,
-  LogOut,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   AlertCircle,
   KeyRound,
+  LayoutDashboard,
+  Building2,
+  Users,
+  Sliders,
+  ShieldAlert,
+  Mail,
+  Bot,
+  Layers,
+  CalendarCheck2,
+  Download,
+  Search,
+  Filter,
+  Sparkles,
+  PlusCircle,
 } from 'lucide-react';
+
+type SuperAdminTab = 'overview' | SuperAdminSectionId;
 
 interface SuperAdminPortalProps {
   initialSubRoute?: 'login' | 'dashboard';
@@ -24,10 +64,21 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
     signInWithGoogle,
     logout,
     allInstitutions,
+    allFacilities,
+    allBookings,
+    registeredUsers,
+    institutionalRegistrations,
+    demoRequests,
+    aiAutomationJobs,
+    platformSettings,
   } = useApp();
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [activeTab, setActiveTab] = useState<SuperAdminTab>('overview');
+  const [enrollSignal, setEnrollSignal] = useState(0);
+  const [networkSearch, setNetworkSearch] = useState('');
+  const [networkStatusFilter, setNetworkStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   const isLoginPage = currentPath === '/superadmin/login';
 
@@ -184,71 +235,474 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
   }
 
   // -------------------------------------------------------------
-  // 2. SUPER ADMIN DASHBOARD (/superadmin/dashboard)
+  // 2. SPATIAL GLASS SUPER ADMIN DASHBOARD (/superadmin/dashboard)
   // -------------------------------------------------------------
-  return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
-      {/* Super Admin Topbar */}
-      <header className="sticky top-0 z-40 bg-slate-950 border-b border-slate-800 shadow-lg">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <SmartSpaceLogo size={32} showTagline={false} theme="dark" />
-            <div className="hidden sm:flex items-center gap-2 pl-4 border-l border-slate-800">
-              <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" aria-hidden="true" />
-              <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-                  Platform Operations Console
-                </span>
-                <span className="text-xs font-bold text-white">
-                  Multi-University Network ({allInstitutions.length} Workspaces)
-                </span>
-              </div>
-            </div>
-          </div>
+  const pendingInstRegs = institutionalRegistrations.filter((r) => r.status === 'pending');
+  const pendingAiReviews = aiAutomationJobs.filter((j) => j.status === 'requires_human_approval');
+  const approvedBookingsCount = allBookings.filter((b) => b.status === 'approved').length;
+  const pendingBookingsCount = allBookings.filter((b) => b.status === 'pending').length;
+  const rejectedBookingsCount = allBookings.filter((b) => b.status === 'rejected').length;
+  const approvalRate = allBookings.length > 0 ? (approvedBookingsCount / allBookings.length) * 100 : 0;
 
-          <div className="flex items-center gap-4">
-            <div className="hidden md:flex flex-col text-right">
-              <span className="text-xs font-bold text-white">
-                {currentUser?.name || 'Platform Super Admin'}
-              </span>
-              <span className="text-[10px] text-indigo-400 font-mono">
-                {currentUser?.email || 'Authorized Operator'}
-              </span>
-            </div>
+  const navItems: GlassyNavItem<SuperAdminTab>[] = [
+    {
+      id: 'overview',
+      label: 'Platform Overview',
+      shortLabel: 'Home',
+      description: 'Multi-university network capacity, cross-campus permit velocity, and governance queue health.',
+      prompt: 'Inspect cross-campus network status.',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'institutions',
+      label: 'Universities',
+      shortLabel: 'Campus',
+      description: `Manage ${allInstitutions.length} participating campuses, policies, and assigned physical plant leads.`,
+      prompt: 'Manage enrolled universities and policies.',
+      icon: Building2,
+      badge: allInstitutions.length,
+    },
+    {
+      id: 'pending-registrations',
+      label: 'Registration Queue',
+      shortLabel: 'Verify',
+      description: 'Approve or decline onboarding applications from prospective higher education institutions.',
+      prompt: 'Review institutional onboarding requests.',
+      icon: ShieldAlert,
+      badge: pendingInstRegs.length > 0 ? pendingInstRegs.length : undefined,
+    },
+    {
+      id: 'login-security',
+      label: 'Login & Security',
+      shortLabel: 'Security',
+      description: 'Audit portal authentication attempts, Firestore rule state, and active session revocations.',
+      prompt: 'Audit real-time login security activity.',
+      icon: Lock,
+    },
+    {
+      id: 'user-management',
+      label: 'User Governance',
+      shortLabel: 'Users',
+      description: 'Filter accounts across participating campuses, adjust roles, and enforce account status.',
+      prompt: 'Manage campus user roles and accounts.',
+      icon: Users,
+    },
+    {
+      id: 'ai-automation',
+      label: 'AI Automation',
+      shortLabel: 'AI Ops',
+      description: 'Inspect AI concierge jobs, automated conflict dispatches, and email delivery records.',
+      prompt: 'Review automated AI dispatch queue.',
+      icon: Bot,
+      badge: pendingAiReviews.length > 0 ? pendingAiReviews.length : undefined,
+    },
+    {
+      id: 'demo-inquiries',
+      label: 'Demo Inquiries',
+      shortLabel: 'Demos',
+      description: 'Review institutional pilot demo requests and automated onboarding dispatch.',
+      prompt: 'Inspect campus demo inquiries.',
+      icon: Mail,
+    },
+    {
+      id: 'platform-settings',
+      label: 'Platform Settings',
+      shortLabel: 'Config',
+      description: 'Global announcements, cross-university discovery policies, and booking horizon defaults.',
+      prompt: 'Configure global platform parameters.',
+      icon: Sliders,
+    },
+  ];
 
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                navigate('/access');
-              }}
-              aria-label="Sign Out from Platform Console"
-              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Sign Out from Platform Console"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </header>
+  const notifications: GlassyNotificationItem[] = [
+    ...pendingInstRegs.map((reg) => ({
+      id: `reg-${reg.id}`,
+      title: `Onboarding: ${reg.institutionName}`,
+      description: `${reg.institutionType} · ${reg.officialEmail}`,
+      meta: 'Pending institutional verification',
+      onSelect: () => setActiveTab('pending-registrations'),
+    })),
+    ...pendingAiReviews.map((job) => ({
+      id: `ai-${job.id}`,
+      title: `AI Review: ${job.title || 'Automation Job'}`,
+      description: job.aiSummary || 'Automated dispatch requires human approval before sending.',
+      meta: 'Awaiting operator sign-off',
+      onSelect: () => setActiveTab('ai-automation'),
+    })),
+  ];
 
-      {/* Main Super Admin Management Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <SuperAdminView />
-      </main>
+  const campusBars = (() => {
+    const items = allInstitutions.slice(0, 7).map((inst) => {
+      const bookingsForInst = allBookings.filter((b) => b.institutionId === inst.id);
+      return {
+        label: inst.shortName,
+        lower: bookingsForInst.filter((b) => b.status === 'approved').length,
+        upper: bookingsForInst.filter((b) => b.status === 'pending').length,
+      };
+    });
+    if (items.length === 0) {
+      return [{ label: 'Network', lower: 0, upper: 0 }];
+    }
+    return items;
+  })();
 
-      {/* Super Admin Footer */}
-      <footer className="bg-slate-950 border-t border-slate-800 py-6 text-xs text-slate-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
-          <p>
-            SmartSpace SaaS Platform Administration · Firebase Authentication &amp; Firestore Rules Enforcement
-          </p>
-          <p className="text-emerald-300 font-medium">
-            Multi-Tenant Pilot Network
-          </p>
-        </div>
-      </footer>
+  const planSegments: { label: string; value: number; tone: ChartTone }[] = (() => {
+    const publicCount = allInstitutions.filter((i) => i.type === 'Public').length;
+    const privateCount = allInstitutions.filter((i) => i.type === 'Private').length;
+    if (publicCount + privateCount === 0) {
+      return [{ label: 'Campuses', value: 1, tone: 'teal' }];
+    }
+    return [
+      { label: 'Public', value: publicCount, tone: 'teal' },
+      { label: 'Private', value: privateCount, tone: 'ink' },
+    ];
+  })();
+
+  const filteredNetworkBookings = allBookings.filter((b) => {
+    if (networkStatusFilter !== 'all' && b.status !== networkStatusFilter) return false;
+    const q = networkSearch.trim().toLowerCase();
+    if (!q) return true;
+    const inst = allInstitutions.find((i) => i.id === b.institutionId);
+    return (
+      b.eventName.toLowerCase().includes(q) ||
+      b.facilityName.toLowerCase().includes(q) ||
+      b.requesterName.toLowerCase().includes(q) ||
+      (inst && inst.shortName.toLowerCase().includes(q))
+    );
+  });
+
+  const handleExportNetworkCsv = () => {
+    saveGlassyCsv('smartspace-network-bookings.csv', [
+      ['Institution', 'Facility', 'Event', 'Requester', 'Date', 'Start', 'End', 'Status'],
+      ...filteredNetworkBookings.map((b) => {
+        const inst = allInstitutions.find((i) => i.id === b.institutionId);
+        return [
+          inst ? inst.shortName : b.institutionId,
+          b.facilityName,
+          b.eventName,
+          b.requesterName,
+          b.date,
+          b.startTime,
+          b.endTime,
+          b.status,
+        ];
+      }),
+    ]);
+  };
+
+  const viewActions = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {activeTab === 'overview' && (
+        <button type="button" className="gd-secondary" onClick={handleExportNetworkCsv}>
+          <Download aria-hidden="true" />
+          Export CSV
+        </button>
+      )}
+      <button
+        type="button"
+        className="gd-primary"
+        onClick={() => {
+          setActiveTab('institutions');
+          setEnrollSignal((n) => n + 1);
+        }}
+      >
+        <PlusCircle aria-hidden="true" />
+        Enroll University
+      </button>
+      <FloatingPanelRoot align="right">
+        <FloatingPanelTrigger title="Platform Quick Jump" className="gd-secondary">
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Quick Jump</span>
+        </FloatingPanelTrigger>
+        <FloatingPanelContent className="w-64">
+          <FloatingPanelHeader>Governance Modules</FloatingPanelHeader>
+          <FloatingPanelBody className="space-y-1 p-2">
+            <FloatingPanelButton onClick={() => setActiveTab('overview')}>
+              <LayoutDashboard className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Platform Overview</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('institutions')}>
+              <Building2 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+              <span>Universities ({allInstitutions.length})</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('pending-registrations')}>
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+              <span>Onboarding Queue ({pendingInstRegs.length})</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('login-security')}>
+              <Lock className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              <span>Login &amp; Security</span>
+            </FloatingPanelButton>
+            <FloatingPanelButton onClick={() => setActiveTab('ai-automation')}>
+              <Bot className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
+              <span>AI Automation ({aiAutomationJobs.length})</span>
+            </FloatingPanelButton>
+          </FloatingPanelBody>
+          <FloatingPanelFooter>
+            <FloatingPanelCloseButton label="Close" />
+          </FloatingPanelFooter>
+        </FloatingPanelContent>
+      </FloatingPanelRoot>
     </div>
   );
+
+  return (
+    <GlassyShell
+      initialTheme="dark"
+      workspaceTitle="SmartSpace Governance"
+      workspaceSubtitle={`Multi-University Network · ${allInstitutions.length} Workspaces`}
+      navItems={navItems}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      userName={currentUser?.name || 'Platform Super Admin'}
+      userMeta={currentUser?.email || 'Authorized Operator'}
+      onSignOut={async () => {
+        await logout();
+        navigate('/access');
+      }}
+      onHomeClick={() => setActiveTab('overview')}
+      notifications={notifications}
+      viewKicker={
+        <>
+          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Platform Super Administrator</span>
+          <span aria-hidden="true">·</span>
+          <span>Firebase Auth &amp; Firestore Rules Active</span>
+        </>
+      }
+      viewActions={viewActions}
+      announcement={platformSettings.announcementActive ? platformSettings.globalAnnouncement : null}
+      footerLeft={
+        <span>
+          SmartSpace SaaS Platform Administration · {BUSINESS_CONFIG.legalEntityName}
+        </span>
+      }
+      footerRight={<span>Multi-Tenant Pilot Network</span>}
+    >
+      {activeTab === 'overview' && (
+        <div className="gd-command-grid">
+          <div className="gd-command-side">
+            <GlassyPanel
+              title="Cross-campus bookings"
+              className="gd-balance"
+              action={<span className="gd-unit">Network</span>}
+            >
+              <div className="gd-balance-number">
+                <GlassyCounter value={allBookings.length} />
+              </div>
+              <div className="gd-balance-change">
+                <span className="gd-delta" data-attention={pendingBookingsCount > 0}>
+                  <CalendarCheck2 aria-hidden="true" />
+                  {approvalRate.toFixed(0)}% approved
+                </span>
+                <span>across {allInstitutions.length} participating universities</span>
+              </div>
+
+              <div className="gd-balance-actions">
+                <button
+                  type="button"
+                  className="gd-primary"
+                  onClick={() => setActiveTab('institutions')}
+                >
+                  View campuses
+                </button>
+                <button
+                  type="button"
+                  className="gd-secondary"
+                  onClick={() => setActiveTab('login-security')}
+                >
+                  Security log
+                </button>
+              </div>
+
+              <div className="gd-streams">
+                <div>
+                  <span>Approved</span>
+                  <strong>{approvedBookingsCount}</strong>
+                </div>
+                <div>
+                  <span>Pending</span>
+                  <strong>{pendingBookingsCount}</strong>
+                </div>
+                <div>
+                  <span>Rejected</span>
+                  <strong>{rejectedBookingsCount}</strong>
+                </div>
+              </div>
+            </GlassyPanel>
+
+            <div className="gd-summary">
+              <GlassyMetric
+                title="Institutions"
+                icon={<Building2 />}
+                value={allInstitutions.length}
+                detail="enrolled tenants"
+              />
+              <GlassyMetric
+                title="Active spaces"
+                icon={<Layers />}
+                value={allFacilities.length}
+                detail="across campuses"
+                tone="teal"
+              />
+              <GlassyMetric
+                title="Registered users"
+                icon={<Users />}
+                value={registeredUsers.length}
+                detail="verified accounts"
+              />
+              <GlassyMetric
+                title="Demo inquiries"
+                icon={<Mail />}
+                value={demoRequests.length}
+                detail="onboarding pipeline"
+              />
+            </div>
+
+            <GlassyPanel title="Governance review queues" className="gd-approvals">
+              <div className="gd-approval-content">
+                <span className="gd-list-icon">
+                  <ShieldAlert aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>
+                    {pendingInstRegs.length + pendingAiReviews.length} pending operator action(s)
+                  </strong>
+                  <small>
+                    {pendingInstRegs.length} university onboarding · {pendingAiReviews.length} AI dispatch reviews
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="gd-primary shrink-0"
+                  onClick={() =>
+                    setActiveTab(pendingInstRegs.length > 0 ? 'pending-registrations' : 'ai-automation')
+                  }
+                >
+                  Review
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </GlassyPanel>
+          </div>
+
+          <div className="gd-activity space-y-3">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+              <div className="xl:col-span-7">
+                <GlassyPanel
+                  title="Reservations by university workspace"
+                  subtitle="Approved vs pending bookings per enrolled campus"
+                  className="gd-command-chart h-full"
+                >
+                  <GlassyStackChart
+                    title="Cross-campus booking activity"
+                    labels={['Approved', 'Pending']}
+                    tones={['teal', 'ochre']}
+                    items={campusBars}
+                  />
+                </GlassyPanel>
+              </div>
+
+              <div className="xl:col-span-5">
+                <GlassyPanel
+                  title="Institution mix"
+                  subtitle={`${allInstitutions.length} enrolled universities`}
+                  className="h-full"
+                >
+                  <GlassyRingChart
+                    totalValue={allInstitutions.length}
+                    totalLabel="Campuses"
+                    segments={planSegments}
+                    ariaLabel="Distribution of public and private institutions"
+                  />
+                </GlassyPanel>
+              </div>
+            </div>
+
+            <GlassyPanel
+              title="Cross-campus reservation activity"
+              subtitle="Live tenant activity across enrolled university workspaces"
+              action={
+                <div className="gd-table-tools">
+                  <label className="gd-search">
+                    <Search aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Filter network reservations"
+                      placeholder="Filter campus or event"
+                      value={networkSearch}
+                      onChange={(e) => setNetworkSearch(e.target.value)}
+                    />
+                  </label>
+                  <label className="gd-filter">
+                    <Filter aria-hidden="true" />
+                    <select
+                      aria-label="Filter network reservation status"
+                      value={networkStatusFilter}
+                      onChange={(e) =>
+                        setNetworkStatusFilter(e.target.value as typeof networkStatusFilter)
+                      }
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="pending">Pending</option>
+                      <option value="approved">Approved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </label>
+                </div>
+              }
+            >
+              <div className="gd-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Campus</th>
+                      <th>Facility</th>
+                      <th>Event</th>
+                      <th>Date</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredNetworkBookings.slice(0, 8).map((b) => {
+                      const inst = allInstitutions.find((i) => i.id === b.institutionId);
+                      return (
+                        <tr key={b.id}>
+                          <td>{inst ? inst.shortName : b.institutionId}</td>
+                          <td>{b.facilityName}</td>
+                          <td>{b.eventName}</td>
+                          <td>{b.date}</td>
+                          <td>
+                            <GlassyBadge status={b.status} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredNetworkBookings.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="gd-empty">
+                          No matching reservations across participating campuses.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </GlassyPanel>
+          </div>
+        </div>
+      )}
+
+      {activeTab !== 'overview' && (
+        <SuperAdminView
+          activeSection={activeTab}
+          onSectionChange={(sec) => setActiveTab(sec)}
+          hideShellChrome={true}
+          openEnrollModalSignal={enrollSignal}
+        />
+      )}
+    </GlassyShell>
+  );
 };
+
 

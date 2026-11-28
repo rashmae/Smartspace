@@ -8,14 +8,38 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  doc,
+  getDocFromServer,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 // Initialize Firebase App
 export const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Initialize Firestore with configured databaseId
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// CRITICAL: Initialize Firestore with configured databaseId and forced long-polling
+// to prevent 10-second WebChannel stream buffering timeouts in proxied/iframe previews.
+function createFirestoreInstance(): Firestore {
+  if (typeof window === 'undefined') {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 
 // Initialize Firebase Auth
 export const auth = getAuth(app);
@@ -141,6 +165,9 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 
 // Test connectivity on initial boot
 export async function testFirestoreConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return true;
@@ -152,7 +179,9 @@ export async function testFirestoreConnection(): Promise<boolean> {
   }
 }
 
-// Run connection verification
-testFirestoreConnection().catch((err) => {
-  console.warn('Firestore initial connection probe:', err);
-});
+// Run connection verification in browser environments
+if (typeof window !== 'undefined') {
+  testFirestoreConnection().catch((err) => {
+    console.warn('Firestore initial connection probe:', err);
+  });
+}

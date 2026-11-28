@@ -524,7 +524,10 @@ service cloud.firestore {
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
         (existing().keys().hasAny(['uid']) && existing().uid == request.auth.uid) ||
-        (hasEmail() && existing().keys().hasAny(['requesterEmail']) && existing().requesterEmail is string && existing().requesterEmail.lower() == userEmailLower())
+        (hasEmail() && existing().keys().hasAny(['requesterEmail']) && existing().requesterEmail is string && (
+          existing().requesterEmail == userEmailLower() ||
+          existing().requesterEmail.lower() == userEmailLower()
+        ))
       );
       allow create: if isVerified() && isValidId(bookingId) &&
         isValidBooking(incoming(), bookingId) &&
@@ -622,7 +625,10 @@ service cloud.firestore {
         isBootstrappedSuperAdmin() ||
         existing().id == request.auth.uid ||
         (existing().keys().hasAny(['uid']) && existing().uid == request.auth.uid) ||
-        (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && existing().email.lower() == userEmailLower())
+        (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && (
+          existing().email == userEmailLower() ||
+          existing().email.lower() == userEmailLower()
+        ))
       );
       allow create: if isVerified() && isValidId(userId) &&
         isValidRegisteredUser(incoming(), userId) &&
@@ -680,7 +686,10 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
-        (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && existing().email.lower() == userEmailLower())
+        (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && (
+          existing().email == userEmailLower() ||
+          existing().email.lower() == userEmailLower()
+        ))
       );
       allow create: if isVerified() && isValidId(handlerId) &&
         isValidFacilityHandler(incoming(), handlerId) &&
@@ -717,7 +726,10 @@ service cloud.firestore {
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
         existing().handlerUserId == request.auth.uid ||
-        (hasEmail() && existing().keys().hasAny(['handlerEmail']) && existing().handlerEmail is string && existing().handlerEmail.lower() == userEmailLower())
+        (hasEmail() && existing().keys().hasAny(['handlerEmail']) && existing().handlerEmail is string && (
+          existing().handlerEmail == userEmailLower() ||
+          existing().handlerEmail.lower() == userEmailLower()
+        ))
       );
       allow create: if isVerified() && isValidId(assignmentId) &&
         isValidFacilityAssignment(incoming(), assignmentId) &&

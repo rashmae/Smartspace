@@ -15,6 +15,7 @@ import { BUSINESS_CONFIG } from '../config/business';
 import { FACILITY_IMAGES } from '../data/facilityImages';
 import { useConsent } from '../context/ConsentContext';
 import {
+  AnimatePresence,
   motion,
   MotionConfig,
   useScroll,
@@ -22,6 +23,19 @@ import {
   useSpring,
   useReducedMotion,
 } from 'motion/react';
+import {
+  FloatingPanelBody,
+  FloatingPanelCloseButton,
+  FloatingPanelContent,
+  FloatingPanelFooter,
+  FloatingPanelForm,
+  FloatingPanelHeader,
+  FloatingPanelLabel,
+  FloatingPanelRoot,
+  FloatingPanelSubmitButton,
+  FloatingPanelTextarea,
+  FloatingPanelTrigger,
+} from '../components/ui/floating-panel';
 import {
   Building2,
   CalendarCheck,
@@ -84,6 +98,7 @@ export const PublicMarketingPortal: React.FC = () => {
 
   // FAQ Accordion state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [quickPilotNote, setQuickPilotNote] = useState<string | null>(null);
 
 
   // Curated Sample Facility Previews (Representative preview venues with Elo One aesthetic metadata)
@@ -385,28 +400,42 @@ export const PublicMarketingPortal: React.FC = () => {
                 { id: 'Gyms & Courts', label: 'Sports & Gymnasiums' },
                 { id: 'Laboratories', label: 'STEM Laboratories' },
                 { id: 'Lecture & Conference', label: 'Lecture & Conference Halls' },
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSelectedPreviewCategory(cat.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    selectedPreviewCategory === cat.id
-                      ? 'bg-[#0077C8] text-white shadow-sm'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
+              ].map((cat) => {
+                const isSelected = selectedPreviewCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedPreviewCategory(cat.id)}
+                    className={`relative px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'text-white'
+                        : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="landing-preview-cat-bg"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-xl bg-[#0077C8] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{cat.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Curated Preview Cards Grid (SmartSpace Identity) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredPreviewFacilities.map((facility) => (
-                <div
+                <motion.div
                   key={facility.id}
-                  className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
+                  layout={!shouldReduceMotion}
+                  whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+                  whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                  className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition-shadow duration-300 flex flex-col justify-between group"
                 >
                   <div>
                     {/* 4:3 Image Frame */}
@@ -485,7 +514,7 @@ export const PublicMarketingPortal: React.FC = () => {
                       <span>Sign In</span>
                     </button>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
 
@@ -750,15 +779,87 @@ export const PublicMarketingPortal: React.FC = () => {
                       {BUSINESS_CONFIG.stageNote} We welcome university physical plant officers, student organizations, and faculty coordinators in Cebu City to test the platform and share workflow feedback.
                     </p>
                   </div>
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/request-demo')}
-                      className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <span>Join Pilot / Share Feedback</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
+                  <div className="pt-2 space-y-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/request-demo')}
+                        className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <span>Join Pilot / Share Feedback</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <FloatingPanelRoot align="left" direction="top">
+                        <FloatingPanelTrigger
+                          title="Quick Campus Note"
+                          className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold transition-colors inline-flex items-center gap-2 border border-slate-200"
+                        >
+                          <span>Quick Campus Note</span>
+                        </FloatingPanelTrigger>
+                        <FloatingPanelContent className="w-80 sm:w-96">
+                          <FloatingPanelHeader>
+                            Draft a Quick Campus Feedback Note
+                          </FloatingPanelHeader>
+                          <FloatingPanelForm
+                            onSubmit={(note) => {
+                              if (note.trim()) {
+                                setQuickPilotNote(note.trim());
+                              }
+                            }}
+                          >
+                            <FloatingPanelBody>
+                              <FloatingPanelLabel htmlFor="pilot-quick-note-input">
+                                Campus Workflow Note or Question
+                              </FloatingPanelLabel>
+                              <FloatingPanelTextarea
+                                id="pilot-quick-note-input"
+                                required
+                                placeholder="Share a quick question or venue scheduling challenge from your campus..."
+                                className="min-h-[100px]"
+                              />
+                            </FloatingPanelBody>
+                            <FloatingPanelFooter>
+                              <FloatingPanelCloseButton label="Cancel" />
+                              <FloatingPanelSubmitButton>
+                                Prepare Note
+                              </FloatingPanelSubmitButton>
+                            </FloatingPanelFooter>
+                          </FloatingPanelForm>
+                        </FloatingPanelContent>
+                      </FloatingPanelRoot>
+                    </div>
+
+                    {quickPilotNote && (
+                      <div
+                        role="status"
+                        className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-slate-800 space-y-1.5"
+                      >
+                        <p className="font-semibold text-slate-900">
+                          Note prepared for SmartSpace pilot support:
+                        </p>
+                        <p className="text-slate-700 italic line-clamp-2">
+                          “{quickPilotNote}”
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          <a
+                            href={`${BUSINESS_CONFIG.supportMailto}?subject=${encodeURIComponent(
+                              'SmartSpace Pilot Feedback Note'
+                            )}&body=${encodeURIComponent(quickPilotNote)}`}
+                            className="font-bold text-[#0077C8] underline hover:text-[#005a99]"
+                          >
+                            {BUSINESS_CONFIG.supportEmailLabel}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setQuickPilotNote(null)}
+                            className="text-slate-500 hover:text-slate-800 font-semibold cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1162,57 +1263,48 @@ export const PublicMarketingPortal: React.FC = () => {
             <div className="space-y-6">
               <div className="flex justify-center">
                 <div className="inline-flex p-1.5 bg-slate-100 rounded-2xl border border-slate-200 max-w-full overflow-x-auto gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setActiveShowcaseTab('directory')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      activeShowcaseTab === 'directory'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    1. Venue Directory Search
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveShowcaseTab('calendar')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      activeShowcaseTab === 'calendar'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    2. 12-Hour Availability Grid
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveShowcaseTab('approval')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      activeShowcaseTab === 'approval'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    3. Administrative Approvals
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveShowcaseTab('reports')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      activeShowcaseTab === 'reports'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    4. Space Utilization Analytics
-                  </button>
+                  {[
+                    { id: 'directory' as const, label: '1. Venue Directory Search' },
+                    { id: 'calendar' as const, label: '2. 12-Hour Availability Grid' },
+                    { id: 'approval' as const, label: '3. Administrative Approvals' },
+                    { id: 'reports' as const, label: '4. Space Utilization Analytics' },
+                  ].map((tab) => {
+                    const isActive = activeShowcaseTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveShowcaseTab(tab.id)}
+                        className={`relative px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          isActive ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="landing-showcase-tab-bg"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 bg-white rounded-xl shadow-sm"
+                          />
+                        )}
+                        <span className="relative z-10">{tab.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Showcase Screen Frame */}
-              <div className="bg-[#0B1528] rounded-3xl p-4 sm:p-8 text-white shadow-2xl border border-slate-800">
+              <div className="bg-[#0B1528] rounded-3xl p-4 sm:p-8 text-white shadow-2xl border border-slate-800 overflow-hidden">
+                <AnimatePresence mode="wait">
                 {activeShowcaseTab === 'directory' && (
-                  <div className="space-y-4">
+                  <motion.div
+                    key="showcase-directory"
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-4"
+                  >
                     <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
                       <span className="font-mono text-slate-400">/user/dashboard/facilities</span>
                       <span className="text-[#8CC63F] font-bold">Illustrative Workspace Preview</span>
@@ -1243,11 +1335,18 @@ export const PublicMarketingPortal: React.FC = () => {
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
 
                 {activeShowcaseTab === 'calendar' && (
-                  <div className="space-y-4">
+                  <motion.div
+                    key="showcase-calendar"
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-4"
+                  >
                     <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
                       <span className="font-mono text-slate-400">/schedule/conflict-engine</span>
                       <span className="text-[#FDB813] font-bold">12-Hour Continuous Lock Active</span>
@@ -1281,11 +1380,18 @@ export const PublicMarketingPortal: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
 
                 {activeShowcaseTab === 'approval' && (
-                  <div className="space-y-4">
+                  <motion.div
+                    key="showcase-approval"
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-4"
+                  >
                     <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
                       <span className="font-mono text-slate-400">/university/dashboard/requests</span>
                       <span className="text-[#0077C8] font-bold">Physical Plant Approval Queue</span>
@@ -1306,11 +1412,18 @@ export const PublicMarketingPortal: React.FC = () => {
                         <span>QR Gate Pass: <strong className="text-[#8CC63F]">Generated ✓</strong></span>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
 
                 {activeShowcaseTab === 'reports' && (
-                  <div className="space-y-4">
+                  <motion.div
+                    key="showcase-reports"
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-4"
+                  >
                     <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
                       <span className="font-mono text-slate-400">/university/dashboard/reports</span>
                       <span className="text-[#8CC63F] font-bold">Sample Utilization View (Illustrative)</span>
@@ -1332,8 +1445,9 @@ export const PublicMarketingPortal: React.FC = () => {
                         <p className="text-[10px] text-[#8CC63F] font-semibold pt-1">Designed to replace manual logbooks</p>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -1386,11 +1500,34 @@ export const PublicMarketingPortal: React.FC = () => {
                         <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                       )}
                     </button>
-                    {isExpanded && (
-                      <div className="px-6 pb-6 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-200/70 pt-4 font-normal bg-white">
-                        {faq.a}
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {isExpanded && (
+                        <motion.div
+                          key="faq-body"
+                          initial={
+                            shouldReduceMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, height: 0 }
+                          }
+                          animate={
+                            shouldReduceMotion
+                              ? { opacity: 1 }
+                              : { opacity: 1, height: 'auto' }
+                          }
+                          exit={
+                            shouldReduceMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, height: 0 }
+                          }
+                          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-6 pb-6 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-200/70 pt-4 font-normal bg-white">
+                            {faq.a}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 );
               })}
@@ -1596,16 +1733,14 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         {/* 14. MODALS (Facility Detail, Executive Deck, Demo Request)    */}
         {/* ------------------------------------------------------------- */}
-        {selectedFacilityForModal && (
-          <FacilityDetailModal
-            facility={selectedFacilityForModal}
-            onClose={() => setSelectedFacilityForModal(null)}
-            onBookNow={() => {
-              setSelectedFacilityForModal(null);
-              navigate('/access');
-            }}
-          />
-        )}
+        <FacilityDetailModal
+          facility={selectedFacilityForModal}
+          onClose={() => setSelectedFacilityForModal(null)}
+          onBookNow={() => {
+            setSelectedFacilityForModal(null);
+            navigate('/access');
+          }}
+        />
 
         <ExecutiveDeckModal
           isOpen={isExecutiveDeckOpen}
