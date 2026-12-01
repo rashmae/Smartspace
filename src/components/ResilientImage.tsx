@@ -55,6 +55,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
       alt={alt}
       className={className}
       loading={loading}
+      decoding="async"
       referrerPolicy="no-referrer"
     />
   );

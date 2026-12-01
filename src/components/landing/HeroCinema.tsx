@@ -447,6 +447,7 @@ export const HeroCinema: React.FC<HeroCinemaProps> = ({
           width={1264}
           height={848}
           loading={isSlideOneEager ? 'eager' : 'lazy'}
+          fetchPriority={isSlideOneEager ? 'high' : 'low'}
           decoding={isSlideOneEager ? 'sync' : 'async'}
           className="absolute -inset-[3%] w-[106%] h-[106%] object-cover pointer-events-none"
           style={{
@@ -826,22 +827,28 @@ export const HeroCinema: React.FC<HeroCinemaProps> = ({
 
             {/* Max Two Hero CTAs + Small Tertiary Executive Deck Link */}
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onRequestDemo}
+              <a
+                href="/request-demo"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onRequestDemo();
+                }}
                 className="px-6 py-3 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-white text-xs sm:text-[13px] font-bold shadow-lg shadow-blue-950/30 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap min-h-[44px]"
               >
                 <span>Request demo</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+              </a>
 
-              <button
-                type="button"
-                onClick={onExploreFacilities}
-                className="px-6 py-3 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md text-white border border-white/40 text-xs sm:text-[13px] font-bold shadow-md transition-colors cursor-pointer whitespace-nowrap min-h-[44px]"
+              <a
+                href="/#facilities-catalog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onExploreFacilities();
+                }}
+                className="inline-flex items-center px-6 py-3 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md text-white border border-white/40 text-xs sm:text-[13px] font-bold shadow-md transition-colors cursor-pointer whitespace-nowrap min-h-[44px]"
               >
                 Explore facilities
-              </button>
+              </a>
 
               <button
                 type="button"

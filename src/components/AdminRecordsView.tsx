@@ -1,20 +1,25 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookingStatus, BookingRequest } from '../types';
-import { 
-  FileSpreadsheet, 
-  Search, 
-  Filter, 
-  Download, 
-  Calendar, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
+import { auth } from '../lib/firebase';
+import { BookingStatus } from '../types';
+import {
+  Search,
+  Download,
+  Clock,
+  CheckCircle2,
+  XCircle,
   AlertCircle,
-  Building,
-  RotateCcw
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
-import { formatTimeRange, formatTo12Hour } from '../utils/timeFormat';
+import { formatTimeRange } from '../utils/timeFormat';
+import {
+  serializeSignedCsv,
+  requestWorkbookSignature,
+  validateUploadedFile,
+  extractWorkbookSignatureTrailer,
+  verifyWorkbookSignatureRemote,
+} from '../utils/securityValidation';
 
 export const AdminRecordsView: React.FC = () => {
   const { 
@@ -30,6 +35,7 @@ export const AdminRecordsView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'All' | BookingStatus>('All');
   const [dateFilter, setDateFilter] = useState('');
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const workbookInputRef = useRef<HTMLInputElement>(null);
 
   const filteredRecords = useMemo(() => {
     return institutionBookings.filter((b) => {
@@ -52,7 +58,7 @@ export const AdminRecordsView: React.FC = () => {
     });
   }, [institutionBookings, statusFilter, facilityFilter, dateFilter, searchQuery]);
 
-  const exportRecordsCsv = () => {
+  const exportRecordsCsv = async () => {
     const headers = [
       'Booking Reference',
       'Facility',
@@ -72,33 +78,105 @@ export const AdminRecordsView: React.FC = () => {
     ];
 
     const rows = filteredRecords.map((r) => [
-      `"${r.referenceNumber}"`,
-      `"${r.facilityName}"`,
-      `"${r.eventName.replace(/"/g, '""')}"`,
-      `"${r.purpose.replace(/"/g, '""')}"`,
-      `"${r.date}"`,
-      `"${r.startTime}"`,
-      `"${r.endTime}"`,
+      r.referenceNumber,
+      r.facilityName,
+      r.eventName,
+      r.purpose,
+      r.date,
+      r.startTime,
+      r.endTime,
       r.attendees,
-      `"${r.requesterName}"`,
-      `"${r.requesterRole}"`,
-      `"${r.requesterEmail}"`,
-      `"${r.status.toUpperCase()}"`,
-      `"${r.permitReference || ''}"`,
-      `"${(r.rejectionReason || '').replace(/"/g, '""')}"`,
-      `"${new Date(r.createdAt).toISOString()}"`,
+      r.requesterName,
+      r.requesterRole,
+      r.requesterEmail,
+      r.status.toUpperCase(),
+      r.permitReference || '',
+      r.rejectionReason || '',
+      new Date(r.createdAt).toISOString(),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.join('\n')].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const filename = `smartspace_reservations_${currentInstitution.shortName.toLowerCase()}_${new Date().toISOString().split('T')[0]}.csv`;
+    const unsignedCsv = serializeSignedCsv(headers, rows);
+
+    let signedTrailer = undefined;
+    try {
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+      const sigRes = await requestWorkbookSignature(idToken, unsignedCsv, filename);
+      if (sigRes.success && sigRes.digestHex && sigRes.signatureHex && sigRes.signedAt) {
+        signedTrailer = {
+          digestHex: sigRes.digestHex,
+          signatureHex: sigRes.signatureHex,
+          signedAt: sigRes.signedAt,
+          keyId: sigRes.keyId,
+        };
+      }
+    } catch {
+      // Export still runs with sanitized RFC 4180 CSV cells if signing endpoint is offline
+    }
+
+    const finalCsv = serializeSignedCsv(headers, rows, signedTrailer);
+    const url = URL.createObjectURL(new Blob([finalCsv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `smartspace_reservations_${currentInstitution.shortName.toLowerCase()}_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 
-    addToast('success', 'CSV Export Complete', `Exported ${filteredRecords.length} reservation records.`);
+    addToast(
+      'success',
+      signedTrailer ? 'Signed CSV Export Complete' : 'CSV Export Complete',
+      `Exported ${filteredRecords.length} reservation records${signedTrailer ? ' with HMAC integrity signature' : ''}.`
+    );
+  };
+
+  const handleVerifyWorkbookUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const validation = await validateUploadedFile(file, {
+      maxBytes: 2 * 1024 * 1024,
+      allowedExtensions: ['.csv'],
+    });
+    if (!validation.valid) {
+      addToast('error', 'Upload Rejected', validation.error || 'Uploaded workbook failed validation.');
+      return;
+    }
+
+    const rawText = await file.text();
+    const extracted = extractWorkbookSignatureTrailer(rawText);
+    if (!extracted.hasTrailer || !extracted.signatureHex) {
+      addToast(
+        'warning',
+        'Unsigned Workbook',
+        'File passed CSV structure checks, but does not contain a SmartSpace cryptographic signature.'
+      );
+      return;
+    }
+
+    const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+    const verification = await verifyWorkbookSignatureRemote(
+      idToken,
+      extracted.bodyText,
+      extracted.signatureHex,
+      extracted.digestHex
+    );
+
+    if (verification.valid) {
+      addToast(
+        'success',
+        'Workbook Signature Verified',
+        `${validation.safeFilename} matches its HMAC-SHA256 digest and has not been altered.`
+      );
+    } else {
+      addToast(
+        'error',
+        'Workbook Verification Failed',
+        verification.error || 'Signature mismatch detected—this workbook may have been modified.'
+      );
+    }
   };
 
   return (
@@ -107,9 +185,9 @@ export const AdminRecordsView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Centralized Reservation Records
-            </h1>
+            </h2>
             <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
               {currentInstitution.name}
             </span>
@@ -119,23 +197,43 @@ export const AdminRecordsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={workbookInputRef}
+            type="file"
+            accept=".csv"
+            aria-label="Upload signed CSV workbook to verify signature"
+            onChange={handleVerifyWorkbookUpload}
+            className="hidden"
+          />
           <button
+            type="button"
+            onClick={() => workbookInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors cursor-pointer"
+            title="Verify HMAC signature of an exported CSV workbook"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Verify Workbook</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowResetConfirm(true)}
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
             title="Reset to default initial demonstration records"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reset Demo Records</span>
           </button>
 
           <button
+            type="button"
             onClick={exportRecordsCsv}
             disabled={filteredRecords.length === 0}
             className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Export Signed CSV</span>
           </button>
         </div>
       </div>
@@ -243,7 +341,7 @@ export const AdminRecordsView: React.FC = () => {
               </div>
 
               <div>
-                <h4 className="text-sm font-bold text-slate-900">{r.eventName}</h4>
+                <h3 className="text-sm font-bold text-slate-900">{r.eventName}</h3>
                 <p className="text-xs text-indigo-600 font-semibold">{r.facilityName}</p>
                 <p className="text-xs text-slate-500">Purpose: {r.purpose}</p>
               </div>

@@ -103,31 +103,40 @@ export const RequestDemoPage: React.FC = () => {
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
             className="cursor-pointer hover:opacity-95 transition-opacity whitespace-nowrap shrink-0"
             aria-label="Return to SmartSpace Homepage"
           >
             <SmartSpaceLogo size={30} compact={true} />
-          </button>
+          </a>
 
           <div className="flex items-center gap-3 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
               className="text-slate-700 hover:text-[#0077C8] transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Overview</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/access')}
+            </a>
+            <a
+              href="/access"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/access');
+              }}
               className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               Log In
-            </button>
+            </a>
           </div>
         </div>
       </header>
@@ -165,13 +174,16 @@ export const RequestDemoPage: React.FC = () => {
             </div>
 
             <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => navigate('/')}
-                className="w-full py-3 px-4 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/');
+                }}
+                className="inline-flex items-center justify-center w-full py-3 px-4 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
               >
                 Return to SmartSpace Homepage
-              </button>
+              </a>
             </div>
           </div>
         ) : (
@@ -426,11 +438,11 @@ export const RequestDemoPage: React.FC = () => {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <span>© {new Date().getFullYear()} {BUSINESS_CONFIG.legalEntityName}. All rights reserved.</span>
           <nav aria-label="Legal policies" className="flex flex-wrap items-center gap-4 font-semibold">
-            <button type="button" onClick={() => navigate('/privacy')} className="hover:text-[#0077C8] cursor-pointer">Privacy</button>
-            <button type="button" onClick={() => navigate('/terms')} className="hover:text-[#0077C8] cursor-pointer">Terms</button>
-            <button type="button" onClick={() => navigate('/cookies')} className="hover:text-[#0077C8] cursor-pointer">Cookies</button>
-            <button type="button" onClick={() => navigate('/refunds')} className="hover:text-[#0077C8] cursor-pointer">Refunds</button>
-            <button type="button" onClick={() => navigate('/accessibility')} className="hover:text-[#0077C8] cursor-pointer">Accessibility</button>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('/privacy'); }} className="hover:text-[#0077C8] cursor-pointer">Privacy</a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('/terms'); }} className="hover:text-[#0077C8] cursor-pointer">Terms</a>
+            <a href="/cookies" onClick={(e) => { e.preventDefault(); navigate('/cookies'); }} className="hover:text-[#0077C8] cursor-pointer">Cookies</a>
+            <a href="/refunds" onClick={(e) => { e.preventDefault(); navigate('/refunds'); }} className="hover:text-[#0077C8] cursor-pointer">Refunds</a>
+            <a href="/accessibility" onClick={(e) => { e.preventDefault(); navigate('/accessibility'); }} className="hover:text-[#0077C8] cursor-pointer">Accessibility</a>
             <button type="button" onClick={openPreferences} className="hover:text-[#0077C8] cursor-pointer">Cookie settings</button>
           </nav>
         </div>

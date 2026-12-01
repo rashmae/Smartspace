@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { auth } from '../lib/firebase';
 import { Institution, UserRole, LoginSecurityEvent } from '../types';
 import { 
   Building2, 
@@ -168,9 +169,11 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   const fetchSecurityActivities = async () => {
     setSecurityLoading(true);
     try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+      const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       const [resActs, resStat] = await Promise.all([
-        fetch('/api/superadmin/login-activities').catch(() => null),
-        fetch('/api/superadmin/security-status').catch(() => null),
+        fetch('/api/superadmin/login-activities', { headers: authHeaders }).catch(() => null),
+        fetch('/api/superadmin/security-status', { headers: authHeaders }).catch(() => null),
       ]);
 
       let serverActivities: LoginSecurityEvent[] = [];
@@ -214,8 +217,8 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           securityEventsCount: deduplicated.length,
         }));
       }
-    } catch (err) {
-      console.warn('Could not fetch security activities from server, using local fallback:', err);
+    } catch {
+      // Fall back silently to in-memory session events
     } finally {
       setSecurityLoading(false);
     }
@@ -229,14 +232,16 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
 
   const handleRevokeSession = async (activityId: string) => {
     try {
-      // 1. Call server API
-      const res = await fetch('/api/superadmin/revoke-session', {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+      await fetch('/api/superadmin/revoke-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ activityId }),
       }).catch(() => null);
 
-      // 2. Update in-memory session security events & active view state (never localStorage)
       revokeSecurityEvent(activityId);
       setSecurityActivities((prev) =>
         prev.map((a) =>
@@ -394,9 +399,9 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
               Institutional Network & Security Console
-            </h1>
+            </h2>
             <p className="text-sm sm:text-base text-slate-300">
               Manage participating higher education institutions, audit real-time login security activities, configure user account roles, and enforce cross-university reservation governance.
             </p>

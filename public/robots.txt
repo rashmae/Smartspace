@@ -1,6 +1,10 @@
 # SmartSpace Robots.txt Configuration
 User-agent: *
 Allow: /
+Disallow: /user/
+Disallow: /university/
+Disallow: /superadmin/
+Disallow: /api/
 
 # Allow AI Search & Research Crawlers
 User-agent: GPTBot

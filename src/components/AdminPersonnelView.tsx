@@ -130,9 +130,9 @@ export const AdminPersonnelView: React.FC = () => {
               {currentInstitution.name}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
             Facility Personnel & Designated Handlers
-          </h1>
+          </h2>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
             Assign designated building custodians, lab technicians, and event coordinators. Handlers authenticate facility approvals using individual PIN codes with atomic attribution.
           </p>

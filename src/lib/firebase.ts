@@ -20,8 +20,8 @@ import firebaseConfig from '../../firebase-applet-config.json';
 // Initialize Firebase App
 export const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Initialize Firestore with configured databaseId and forced long-polling
-// to prevent 10-second WebChannel stream buffering timeouts in proxied/iframe previews.
+// Initialize Firestore with configured databaseId and auto-detecting transport
+// (avoids forced legacy XHR long-polling stalls while preserving proxy compatibility).
 function createFirestoreInstance(): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -30,7 +30,9 @@ function createFirestoreInstance(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+        ignoreUndefinedProperties: true,
       },
       firebaseConfig.firestoreDatabaseId
     );

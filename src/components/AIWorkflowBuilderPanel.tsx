@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { auth } from '../lib/firebase';
 import {
   AIWorkflowDefinition,
   AIWorkflowNodeKind,
@@ -94,9 +95,11 @@ export const AIWorkflowBuilderPanel: React.FC = () => {
 
   const fetchBridgeStatus = async () => {
     try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       const [statusResp, eventsResp] = await Promise.all([
-        fetch('/api/ai/status').then((r) => (r.ok ? r.json() : null)),
-        fetch('/api/webhooks/opal/events').then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/ai/status', { headers }).then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/webhooks/opal/events', { headers }).then((r) => (r.ok ? r.json() : null)),
       ]);
       if (statusResp?.success) {
         setBackendStatus(statusResp);
@@ -218,9 +221,13 @@ export const AIWorkflowBuilderPanel: React.FC = () => {
   const handleTestInboundWebhook = async () => {
     setIsTestingWebhook(true);
     try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
       const resp = await fetch('/api/webhooks/opal', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           source: 'Opal / Gemini Gem Bridge',
           workflowId: draftWorkflow?.id || 'wf-opal-webhook-bridge',

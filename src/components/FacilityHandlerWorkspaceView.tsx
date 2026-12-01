@@ -247,7 +247,7 @@ export const FacilityHandlerWorkspaceView: React.FC = () => {
         <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" aria-hidden="true" />
         </div>
-        <h1 className="text-xl font-black text-slate-900">No Facility Handler Assignment Linked</h1>
+        <h2 className="text-xl font-black text-slate-900">No Facility Handler Assignment Linked</h2>
         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
           The signed-in account ({currentUser?.email || 'unauthenticated'}) does not match an active designated facility handler record. Handlers must sign in with their own authorized institutional Google account.
         </p>
@@ -275,9 +275,9 @@ export const FacilityHandlerWorkspaceView: React.FC = () => {
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Facility Handler Authenticated Workspace</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
               Welcome, {currentHandler.fullName}
-            </h1>
+            </h2>
             <p className="text-xs sm:text-sm text-slate-300">
               {currentHandler.titleOrDesignation} · Assigned to {assignedFacilities.length} University Venue{assignedFacilities.length !== 1 ? 's' : ''}.
             </p>

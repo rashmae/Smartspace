@@ -443,8 +443,11 @@ export const PublicMarketingPortal: React.FC = () => {
                       <img
                         src={facility.imageUrl}
                         alt={`${facility.name} — illustrative sample campus venue`}
+                        width={800}
+                        height={600}
                         className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                         loading="lazy"
+                        decoding="async"
                       />
                       <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FDB813] text-[#0B1528] shadow-xs">
@@ -505,14 +508,17 @@ export const PublicMarketingPortal: React.FC = () => {
                     >
                       Quick Specs
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/access')}
+                    <a
+                      href="/access"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate('/access');
+                      }}
                       className="flex-1 py-2.5 px-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-xs"
                     >
-                      <Lock className="w-3.5 h-3.5" />
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Sign In</span>
-                    </button>
+                    </a>
                   </div>
                 </motion.div>
               ))}
@@ -535,22 +541,28 @@ export const PublicMarketingPortal: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/access')}
+                  <a
+                    href="/access"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/access');
+                    }}
                     className="px-6 py-3.5 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-900/30 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                   >
-                    <Lock className="w-4 h-4" />
+                    <Lock className="w-4 h-4" aria-hidden="true" />
                     <span>Log In to View All Facilities</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/user/register')}
-                    className="px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 text-xs sm:text-sm font-bold transition-all text-center cursor-pointer"
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="/user/register"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/user/register');
+                    }}
+                    className="px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white border border-white/20 text-xs sm:text-sm font-bold transition-all text-center cursor-pointer inline-flex items-center justify-center"
                   >
                     <span>Create Campus Account</span>
-                  </button>
+                  </a>
                 </div>
               </div>
             </div>
@@ -672,20 +684,26 @@ export const PublicMarketingPortal: React.FC = () => {
                   A smarter way to discover, reserve, and manage shared university facilities. From student organizations booking varsity courts to university deans coordinating multi-campus symposiums.
                 </p>
                 <div className="pt-2 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/request-demo')}
-                    className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs transition-all shadow-md cursor-pointer"
+                  <a
+                    href="/request-demo"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/request-demo');
+                    }}
+                    className="inline-flex items-center px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs transition-all shadow-md cursor-pointer"
                   >
                     Request Demo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('facilities-catalog')}
-                    className="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 transition-colors cursor-pointer"
+                  </a>
+                  <a
+                    href="/#facilities-catalog"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('facilities-catalog');
+                    }}
+                    className="inline-flex items-center px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 transition-colors cursor-pointer"
                   >
                     Explore facilities
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -693,7 +711,11 @@ export const PublicMarketingPortal: React.FC = () => {
                 <div className="relative rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-950 p-2 max-w-lg w-full">
                   <img
                     src="/assets/aistudio/4_eae3ba44.png"
-                    alt="Meet SmartSpace - Space For Every Possibility"
+                    alt="Meet SmartSpace — multi-university campus facility booking workspace overview"
+                    width={768}
+                    height={432}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-auto object-cover rounded-xl"
                   />
                 </div>
@@ -781,14 +803,17 @@ export const PublicMarketingPortal: React.FC = () => {
                   </div>
                   <div className="pt-2 space-y-3">
                     <div className="flex flex-wrap items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => navigate('/request-demo')}
+                      <a
+                        href="/request-demo"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigate('/request-demo');
+                        }}
                         className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
                       >
                         <span>Join Pilot / Share Feedback</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </a>
 
                       <FloatingPanelRoot align="left" direction="top">
                         <FloatingPanelTrigger
@@ -1150,21 +1175,27 @@ export const PublicMarketingPortal: React.FC = () => {
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/university/register')}
+                  <a
+                    href="/university/register"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/university/register');
+                    }}
                     className="font-bold text-[#0077C8] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <span>Onboard Your Public Institution</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/access')}
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="/access"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/access');
+                    }}
                     className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                   >
                     Public SUC Sign In →
-                  </button>
+                  </a>
                 </div>
               </div>
 
@@ -1221,21 +1252,27 @@ export const PublicMarketingPortal: React.FC = () => {
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/request-demo')}
+                  <a
+                    href="/request-demo"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/request-demo');
+                    }}
                     className="font-bold text-[#0077C8] hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <span>Request Demo</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/access')}
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="/access"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/access');
+                    }}
                     className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                   >
                     Private University Sign In →
-                  </button>
+                  </a>
                 </div>
               </div>
             </div>
@@ -1456,9 +1493,12 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         {/* 10. PRICING MATRIX (#pricing)                                 */}
         {/* ------------------------------------------------------------- */}
-        <section id="pricing" className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200">
+        <section
+          id="pricing"
+          className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200"
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SaaSPricingMatrix showFaq={false} />
+            <SaaSPricingMatrix showFaq={true} />
           </div>
         </section>
 
@@ -1553,21 +1593,27 @@ export const PublicMarketingPortal: React.FC = () => {
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3.5 pt-4">
-              <button
-                type="button"
-                onClick={() => navigate('/request-demo')}
+              <a
+                href="/request-demo"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/request-demo');
+                }}
                 className="px-7 py-3.5 rounded-2xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-extrabold text-xs sm:text-sm shadow-xl transition-all flex items-center gap-2 cursor-pointer active:scale-98"
               >
                 <span>Request Demo</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('facilities-catalog')}
-                className="px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-98"
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </a>
+              <a
+                href="/#facilities-catalog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('facilities-catalog');
+                }}
+                className="inline-flex items-center px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-98"
               >
                 Explore facilities
-              </button>
+              </a>
             </div>
           </div>
         </section>
@@ -1592,83 +1638,168 @@ export const PublicMarketingPortal: React.FC = () => {
                   <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
                     Portals
                   </span>
-                  <button type="button" onClick={() => navigate('/access')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  <a
+                    href="/access"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/access');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Access Gateway
-                  </button>
-                  <button type="button" onClick={() => navigate('/user/login')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/user/login"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/user/login');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     End-User Portal
-                  </button>
-                  <button type="button" onClick={() => navigate('/university/login')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/university/login"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/university/login');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     University Admin Portal
-                  </button>
-                  <button type="button" onClick={() => navigate('/superadmin/login')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/superadmin/login"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/superadmin/login');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Super Admin Portal
-                  </button>
+                  </a>
                 </div>
 
                 <div className="space-y-2.5">
                   <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
                     Explore
                   </span>
-                  <button type="button" onClick={() => scrollToSection('facilities-catalog')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  <a
+                    href="/#facilities-catalog"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('facilities-catalog');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Campus Facilities
-                  </button>
-                  <button type="button" onClick={() => scrollToSection('features')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/#features"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('features');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Platform Features
-                  </button>
-                  <button type="button" onClick={() => scrollToSection('how-it-works')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/#how-it-works"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('how-it-works');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     How It Works
-                  </button>
-                  <button type="button" onClick={() => scrollToSection('universities')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/#universities"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('universities');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Universities
-                  </button>
-                  <button type="button" onClick={() => scrollToSection('pricing')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/#pricing"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToSection('pricing');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Pricing Matrix
-                  </button>
-                  <button type="button" onClick={() => navigate('/request-demo')} className="block hover:text-[#0077C8] transition-colors cursor-pointer">
+                  </a>
+                  <a
+                    href="/request-demo"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/request-demo');
+                    }}
+                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
+                  >
                     Request Demo
-                  </button>
+                  </a>
                 </div>
 
                 <div className="space-y-2.5">
                   <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
                     Legal &amp; Trust
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.privacy)}
+                  <a
+                    href={BUSINESS_CONFIG.legalRoutes.privacy}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(BUSINESS_CONFIG.legalRoutes.privacy);
+                    }}
                     className="block hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     Privacy Policy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.terms)}
+                  </a>
+                  <a
+                    href={BUSINESS_CONFIG.legalRoutes.terms}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(BUSINESS_CONFIG.legalRoutes.terms);
+                    }}
                     className="block hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     Terms &amp; Conditions
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.cookies)}
+                  </a>
+                  <a
+                    href={BUSINESS_CONFIG.legalRoutes.cookies}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(BUSINESS_CONFIG.legalRoutes.cookies);
+                    }}
                     className="block hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     Cookie &amp; Storage Policy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.refunds)}
+                  </a>
+                  <a
+                    href={BUSINESS_CONFIG.legalRoutes.refunds}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(BUSINESS_CONFIG.legalRoutes.refunds);
+                    }}
                     className="block hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     Refund &amp; Cancellation
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.accessibility)}
+                  </a>
+                  <a
+                    href={BUSINESS_CONFIG.legalRoutes.accessibility}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(BUSINESS_CONFIG.legalRoutes.accessibility);
+                    }}
                     className="block hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     Accessibility Statement
-                  </button>
+                  </a>
                   <button
                     type="button"
                     onClick={openPreferences}

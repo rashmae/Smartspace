@@ -116,8 +116,11 @@ export const SolutionsPanel: React.FC<SolutionsPanelProps> = ({ onNavigate }) =>
                 <img
                   src={card.image}
                   alt={card.title}
+                  width={640}
+                  height={440}
                   className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
                   loading="lazy"
+                  decoding="async"
                 />
                 {/* Dark gradient overlay for readable contrast */}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1528]/95 via-[#0B1528]/55 to-transparent transition-opacity duration-300" />
@@ -149,14 +152,17 @@ export const SolutionsPanel: React.FC<SolutionsPanelProps> = ({ onNavigate }) =>
 
         {/* CTA under cards */}
         <div className="flex justify-center pt-2">
-          <button
-            type="button"
-            onClick={() => navigate('/request-demo')}
+          <a
+            href="/request-demo"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/request-demo');
+            }}
             className="px-8 py-3.5 rounded-full bg-[#0077C8] hover:bg-[#0060a3] text-white font-extrabold text-sm shadow-xl shadow-blue-900/20 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
           >
             <span>Request Demo</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </a>
         </div>
 
         {/* Four Count-up Stats */}

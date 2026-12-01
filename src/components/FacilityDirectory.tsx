@@ -155,9 +155,9 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{allFacilities.length} Verified Spaces</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
             Cross-University Facility Directory
-          </h1>
+          </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Browse participating campuses, inspect live 12-hour schedules, and submit conflict-checked reservation requests. Home campus:{' '}
             <strong className="font-semibold text-slate-900">

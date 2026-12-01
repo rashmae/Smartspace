@@ -166,9 +166,9 @@ export const AdminFacilitiesView: React.FC = () => {
             <span aria-hidden="true">·</span>
             <span>Inventory Management</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
             Campus Spaces &amp; Facility Catalog
-          </h1>
+          </h2>
           <p className="text-xs sm:text-sm text-slate-500 max-w-2xl">
             Configure room capacities, equipment specifications, operating hours, and usage rules for {currentInstitution.name}.
           </p>

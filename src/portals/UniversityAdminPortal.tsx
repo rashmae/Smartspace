@@ -156,22 +156,28 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col font-sans text-slate-800 antialiased">
         <header className="bg-white border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
               className="cursor-pointer hover:opacity-90 whitespace-nowrap shrink-0"
               aria-label="SmartSpace Home"
             >
               <SmartSpaceLogo size={30} compact={true} showTagline={false} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/access')}
+            </a>
+            <a
+              href="/access"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/access');
+              }}
               className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Access Gateway</span>
-            </button>
+            </a>
           </div>
         </header>
 
@@ -216,23 +222,29 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
             <div className="pt-4 border-t border-slate-100 text-center space-y-2 text-xs text-slate-500">
               <p>
                 Need to onboard your campus?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/university/register')}
+                <a
+                  href="/university/register"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/university/register');
+                  }}
                   className="font-bold text-[#0077C8] hover:underline cursor-pointer"
                 >
                   Register Your Institution
-                </button>
+                </a>
               </p>
               <p>
                 Student or faculty requester?{' '}
-                <button
-                  type="button"
-                  onClick={() => navigate('/user/login')}
+                <a
+                  href="/user/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/user/login');
+                  }}
                   className="text-slate-700 font-semibold hover:underline cursor-pointer"
                 >
                   Go to End-User Login
-                </button>
+                </a>
               </p>
             </div>
           </div>
@@ -310,22 +322,28 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col font-sans text-slate-800 antialiased">
         <header className="bg-white border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
               className="cursor-pointer hover:opacity-90 whitespace-nowrap shrink-0"
               aria-label="SmartSpace Home"
             >
               <SmartSpaceLogo size={30} compact={true} showTagline={false} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/access')}
+            </a>
+            <a
+              href="/access"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/access');
+              }}
               className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Access Gateway</span>
-            </button>
+            </a>
           </div>
         </header>
 

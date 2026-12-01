@@ -87,9 +87,12 @@ export const LandingNav: React.FC<LandingNavProps> = ({
       <div className="w-full smartspace-nav-padding flex items-center justify-between gap-6">
         {/* Left: Logo + wordmark + 1x42px divider */}
         <div className="flex items-center gap-4 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/');
+            }}
             className="cursor-pointer rounded-lg py-1 text-left transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
             aria-label="SmartSpace Home"
           >
@@ -99,7 +102,7 @@ export const LandingNav: React.FC<LandingNavProps> = ({
               showTagline={false}
               theme={scrolledPastThreshold ? 'light' : 'dark'}
             />
-          </button>
+          </a>
           <span
             aria-hidden="true"
             className={`hidden sm:block w-px h-[42px] transition-colors duration-500 ${
@@ -111,10 +114,13 @@ export const LandingNav: React.FC<LandingNavProps> = ({
         {/* Centre: 4 single-line links with wiping underline */}
         <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
           {NAV_LINKS.map((link) => (
-            <button
+            <a
               key={link.id}
-              type="button"
-              onClick={() => handleLinkClick(link.id)}
+              href={`/#${link.id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkClick(link.id);
+              }}
               className={`group relative py-1.5 text-[13px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-300 ${
                 scrolledPastThreshold
                   ? 'text-[#0B1528] hover:text-[#0077C8]'
@@ -128,30 +134,36 @@ export const LandingNav: React.FC<LandingNavProps> = ({
                   scrolledPastThreshold ? 'bg-[#0077C8]' : 'bg-white'
                 }`}
               />
-            </button>
+            </a>
           ))}
         </nav>
 
         {/* Right: Log in + pill Request demo (Desktop & Tablet) */}
         <div className="hidden lg:flex items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('/access')}
-            className={`px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-h-[40px] ${
+          <a
+            href="/access"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/access');
+            }}
+            className={`inline-flex items-center px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors min-h-[40px] ${
               scrolledPastThreshold
                 ? 'text-[#0B1528] hover:bg-[#0B1528]/8'
                 : 'text-white hover:bg-white/15'
             }`}
           >
             Log in
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('/request-demo')}
-            className="px-5 py-2.5 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-white text-[13px] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors min-h-[40px]"
+          </a>
+          <a
+            href="/request-demo"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/request-demo');
+            }}
+            className="inline-flex items-center px-5 py-2.5 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-white text-[13px] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors min-h-[40px]"
           >
             Request demo
-          </button>
+          </a>
         </div>
 
         {/* Mobile: burger button opening drawer */}
@@ -208,37 +220,42 @@ export const LandingNav: React.FC<LandingNavProps> = ({
             className="lg:hidden fixed top-[74px] left-0 right-0 bg-[#fbf8f4]/95 backdrop-blur-lg border-b border-[#0B1528]/15 shadow-2xl px-6 py-6 space-y-2 text-[#0B1528]"
           >
             {NAV_LINKS.map((link) => (
-              <button
+              <a
                 key={link.id}
-                type="button"
-                onClick={() => handleLinkClick(link.id)}
+                href={`/#${link.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleLinkClick(link.id);
+                }}
                 className="w-full text-left py-3 px-3 rounded-xl text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8]/70 transition-colors cursor-pointer min-h-[44px] flex items-center"
               >
                 {link.label}
-              </button>
+              </a>
             ))}
 
             <div className="pt-3 mt-2 border-t border-[#0B1528]/10 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
+              <a
+                href="/access"
+                onClick={(e) => {
+                  e.preventDefault();
                   setMobileMenuOpen(false);
                   onNavigate('/access');
                 }}
-                className="w-full py-3 px-4 rounded-full border border-[#0B1528]/20 text-center text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8] transition-colors cursor-pointer min-h-[44px]"
+                className="w-full py-3 px-4 rounded-full border border-[#0B1528]/20 text-center text-sm font-semibold text-[#0B1528] hover:bg-[#f6e6d8] transition-colors cursor-pointer min-h-[44px] flex items-center justify-center"
               >
                 Log in
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+              </a>
+              <a
+                href="/request-demo"
+                onClick={(e) => {
+                  e.preventDefault();
                   setMobileMenuOpen(false);
                   onNavigate('/request-demo');
                 }}
-                className="w-full py-3 px-4 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-center text-sm font-bold text-white transition-colors cursor-pointer min-h-[44px]"
+                className="w-full py-3 px-4 rounded-full bg-[#0077C8] hover:bg-[#005fa3] text-center text-sm font-bold text-white transition-colors cursor-pointer min-h-[44px] flex items-center justify-center"
               >
                 Request demo
-              </button>
+              </a>
             </div>
           </motion.div>
         )}

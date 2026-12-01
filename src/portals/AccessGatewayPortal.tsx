@@ -26,23 +26,29 @@ export const AccessGatewayPortal: React.FC = () => {
       {/* Top Header */}
       <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200/80 sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
             className="cursor-pointer hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
             title="Return to SmartSpace Homepage"
           >
             <SmartSpaceLogo size={30} compact={true} showTagline={false} />
-          </button>
+          </a>
 
-          <button
-            type="button"
-            onClick={() => navigate('/')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
             className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Return to Website</span>
-          </button>
+          </a>
         </div>
       </header>
 
@@ -146,21 +152,27 @@ export const AccessGatewayPortal: React.FC = () => {
 
                 {/* Actions for Option A */}
                 <div className="pt-4 border-t border-slate-100 space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/university/login')}
+                  <a
+                    href="/university/login"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/university/login');
+                    }}
                     className="w-full py-3 px-4 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   >
                     <span>University Admin Login</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/university/register')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors text-center cursor-pointer"
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="/university/register"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/university/register');
+                    }}
+                    className="block w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors text-center cursor-pointer"
                   >
                     Register Your Institution
-                  </button>
+                  </a>
                 </div>
               </SpringSurface>
 
@@ -208,21 +220,27 @@ export const AccessGatewayPortal: React.FC = () => {
 
                 {/* Actions for Option B */}
                 <div className="pt-4 border-t border-slate-100 space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/user/login')}
+                  <a
+                    href="/user/login"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/user/login');
+                    }}
                     className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                   >
                     <span>User Login</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/user/register')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors text-center cursor-pointer"
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href="/user/register"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate('/user/register');
+                    }}
+                    className="block w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 font-semibold text-xs transition-colors text-center cursor-pointer"
                   >
                     Create an Account
-                  </button>
+                  </a>
                 </div>
               </SpringSurface>
             </div>
@@ -232,15 +250,18 @@ export const AccessGatewayPortal: React.FC = () => {
         {/* Restricted Super Admin Link at the Bottom */}
         <div className="pt-12 text-center text-xs text-slate-500">
           <div className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-white border border-slate-200">
-            <Lock className="w-3.5 h-3.5 text-slate-400" />
+            <Lock className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             <span>Platform Operations:</span>
-            <button
-              type="button"
-              onClick={() => navigate('/superadmin/login')}
+            <a
+              href="/superadmin/login"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/superadmin/login');
+              }}
               className="text-[#0077C8] font-bold hover:underline cursor-pointer"
             >
               Authorized SmartSpace Administrators
-            </button>
+            </a>
           </div>
         </div>
       </main>
@@ -249,11 +270,11 @@ export const AccessGatewayPortal: React.FC = () => {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <span>© {new Date().getFullYear()} {BUSINESS_CONFIG.legalEntityName}. All rights reserved.</span>
           <nav aria-label="Legal policies" className="flex flex-wrap items-center gap-4 font-semibold">
-            <button type="button" onClick={() => navigate('/privacy')} className="hover:text-[#0077C8] cursor-pointer">Privacy</button>
-            <button type="button" onClick={() => navigate('/terms')} className="hover:text-[#0077C8] cursor-pointer">Terms</button>
-            <button type="button" onClick={() => navigate('/cookies')} className="hover:text-[#0077C8] cursor-pointer">Cookies</button>
-            <button type="button" onClick={() => navigate('/refunds')} className="hover:text-[#0077C8] cursor-pointer">Refunds</button>
-            <button type="button" onClick={() => navigate('/accessibility')} className="hover:text-[#0077C8] cursor-pointer">Accessibility</button>
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('/privacy'); }} className="hover:text-[#0077C8] cursor-pointer">Privacy</a>
+            <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('/terms'); }} className="hover:text-[#0077C8] cursor-pointer">Terms</a>
+            <a href="/cookies" onClick={(e) => { e.preventDefault(); navigate('/cookies'); }} className="hover:text-[#0077C8] cursor-pointer">Cookies</a>
+            <a href="/refunds" onClick={(e) => { e.preventDefault(); navigate('/refunds'); }} className="hover:text-[#0077C8] cursor-pointer">Refunds</a>
+            <a href="/accessibility" onClick={(e) => { e.preventDefault(); navigate('/accessibility'); }} className="hover:text-[#0077C8] cursor-pointer">Accessibility</a>
             <button type="button" onClick={openPreferences} className="hover:text-[#0077C8] cursor-pointer">Cookie settings</button>
           </nav>
         </div>

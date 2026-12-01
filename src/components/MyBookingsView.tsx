@@ -110,9 +110,9 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">{userBookings.length} total submissions</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
             My Booking Requests &amp; Records
-          </h1>
+          </h2>
           <p className="text-xs sm:text-sm text-slate-500">
             Track submitted requests, monitor administrator clearances, and inspect digital entry permits.
           </p>

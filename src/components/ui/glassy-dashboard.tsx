@@ -9,6 +9,7 @@ import React, {
   type ReactNode,
   type MouseEvent,
 } from 'react';
+import { sanitizeCsvCell } from '../../utils/securityValidation';
 import {
   ArrowDownRight,
   ArrowRight,
@@ -757,7 +758,7 @@ export const formatGlassyCount: Record<CountFormat, (value: number) => string> =
 
 export function saveGlassyCsv(filename: string, rows: (string | number)[][]) {
   const csv = rows
-    .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(','))
+    .map((row) => row.map((cell) => sanitizeCsvCell(cell)).join(','))
     .join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');

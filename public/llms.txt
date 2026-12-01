@@ -16,7 +16,7 @@ SmartSpace is a software-as-a-service platform for facility search, availability
 - **Reservation Records & Utilization Reports**: Tracks booking history, check-in records, equipment summaries, and room usage reports.
 
 ## Plans & Availability
-- Free during the pilot. Paid plans are planned. Contact us at smartspaceinquiries0@gmail.com.
+- Free Pilot (₱0, 60 days, up to 2 shared venues, 1 administrator account). Planned commercial tiers (billing not open yet): Basic (₱1,500/month or ₱15,000/year, up to 10 shared facilities), Professional (₱3,000/month or ₱30,000/year, up to 30 shared facilities), and Enterprise (₱6,000/month or ₱60,000/year, unlimited facilities). Request a demo at /request-demo or contact smartspaceinquiries0@gmail.com.
 
 ## Target Audience & User Roles
 1. **Students & Student Organizations**: Browse available venues, submit reservation requests with event details, and receive digital gate passes.

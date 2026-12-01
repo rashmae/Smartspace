@@ -197,9 +197,9 @@ export const UsabilityTestingModule: React.FC = () => {
                 Qualitative Usability & Workflow Feedback
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               SmartSpace Tester Evaluation Workspace
-            </h1>
+            </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
               Facilitator workspace to test participant workflows independently or under guided observation. Measure task completion, record friction points, log qualitative feedback, and export empirical evaluation evidence.
             </p>

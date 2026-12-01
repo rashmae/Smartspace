@@ -780,7 +780,7 @@ export const CinematicScrollStory: React.FC<CinematicScrollStoryProps> = ({
 
             {/* Masked Rising Headline: Every Campus Space. */}
             <div className="overflow-hidden py-1">
-              <h1
+              <h2
                 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight leading-[0.92] text-[#0B1528] font-sans drop-shadow-sm"
                 style={{
                   transform: 'translateY(0%)',
@@ -788,7 +788,7 @@ export const CinematicScrollStory: React.FC<CinematicScrollStoryProps> = ({
                 }}
               >
                 Every Campus Space.
-              </h1>
+              </h2>
             </div>
 
             {/* Sub-headline */}

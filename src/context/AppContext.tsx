@@ -83,17 +83,79 @@ import {
   getFacilityHandlerProfileFromCloud,
 } from '../lib/firestoreService';
 
+import {
+  sanitizeTextInput,
+  isValidEmailAddress,
+  sanitizeCsvCell,
+  validateBookingFields,
+} from '../utils/securityValidation';
+
 async function hashAccessCodeClient(assignmentId: string, code: string): Promise<string> {
-  const input = `smartspace_pin_v2:${assignmentId}:${code.trim()}`;
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    throw new Error('Secure Web Crypto hashing is required to configure or verify facility access codes.');
+  }
   const encoder = new TextEncoder();
-  const data = encoder.encode(input);
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hashBuffer))
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(code.trim()),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(`smartspace_pbkdf2_v3:${assignmentId}`),
+      iterations: 100000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  const hex = Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `pbkdf2_v3$${hex}`;
+}
+
+async function verifyAccessCodeHashClient(
+  assignmentId: string,
+  code: string,
+  storedHash: string
+): Promise<boolean> {
+  if (!storedHash || typeof crypto === 'undefined' || !crypto.subtle) return false;
+  let candidate: string;
+  if (storedHash.startsWith('pbkdf2_v3$')) {
+    candidate = await hashAccessCodeClient(assignmentId, code);
+  } else {
+    const legacyDigest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`smartspace_pin_v2:${assignmentId}:${code.trim()}`)
+    );
+    candidate = Array.from(new Uint8Array(legacyDigest))
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   }
-  throw new Error('Secure Web Crypto hashing is required to configure or verify facility access codes.');
+  if (candidate.length !== storedHash.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < candidate.length; i += 1) {
+    mismatch |= candidate.charCodeAt(i) ^ storedHash.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const user = auth.currentUser;
+  if (user && user.emailVerified) {
+    try {
+      const token = await user.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // ignore token read failures
+    }
+  }
+  return headers;
 }
 
 export type AppView = 
@@ -509,41 +571,31 @@ const DEFAULT_REGISTERED_USERS: RegisteredUserAccount[] = [
 ];
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Purge any legacy browser localStorage multi-user PII from prior builds
+  // Purge any legacy browser localStorage/sessionStorage PII or token keys on mount
   useEffect(() => {
     try {
       for (const key of LEGACY_LOCALSTORAGE_PII_KEYS) {
         localStorage.removeItem(key);
       }
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(VERIFIED_FACILITY_SESSIONS_KEY);
     } catch {
       // Ignore storage access errors in restricted browser contexts
     }
   }, []);
 
-  // Authentication & Session (tab-scoped sessionStorage; never persistent localStorage)
-  const [currentUser, setCurrentUser] = useState<DemoUserSession | null>(() => {
-    try {
-      const stored = sessionStorage.getItem(AUTH_SESSION_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch (e) {
-      console.warn('Failed to parse auth session:', e);
-    }
-    return null;
-  });
+  // Authentication & Session (strictly in React memory; rehydrated by verified Firebase Auth SDK)
+  const [currentUser, setCurrentUser] = useState<DemoUserSession | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
 
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    try {
-      return !!sessionStorage.getItem(AUTH_SESSION_KEY);
-    } catch {
-      return false;
-    }
-  });
-
-  // Active institution
+  // Active institution (non-sensitive campus preference slug validated against allowed pattern)
   const [institutionId, setInstitutionIdState] = useState<string>(() => {
-    return localStorage.getItem(INSTITUTION_STORAGE_KEY) || 'ctu-main';
+    try {
+      const saved = localStorage.getItem(INSTITUTION_STORAGE_KEY) || '';
+      return /^[a-z0-9-]+$/i.test(saved) ? saved : 'ctu-main';
+    } catch {
+      return 'ctu-main';
+    }
   });
 
   // Active Role
@@ -616,34 +668,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Session login security events (in-memory + server endpoint, never localStorage)
   const [loginSecurityEvents, setLoginSecurityEvents] = useState<LoginSecurityEvent[]>([]);
 
-  // Verified Facility Sessions (in-memory + session storage)
-  const [verifiedFacilitySessions, setVerifiedFacilitySessions] = useState<Record<string, VerifiedFacilitySession>>(() => {
-    try {
-      const stored = sessionStorage.getItem(VERIFIED_FACILITY_SESSIONS_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const now = Date.now();
-        const valid: Record<string, VerifiedFacilitySession> = {};
-        for (const [key, session] of Object.entries(parsed as Record<string, VerifiedFacilitySession>)) {
-          if (session.expiresAt > now) {
-            valid[key] = session;
-          }
-        }
-        return valid;
-      }
-    } catch (e) {
-      console.warn('Failed to parse verified sessions:', e);
-    }
-    return {};
-  });
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(VERIFIED_FACILITY_SESSIONS_KEY, JSON.stringify(verifiedFacilitySessions));
-    } catch (e) {
-      console.warn('Failed to save verified sessions:', e);
-    }
-  }, [verifiedFacilitySessions]);
+  // Verified Facility Sessions (strictly in React memory; never written to Web Storage)
+  const [verifiedFacilitySessions, setVerifiedFacilitySessions] = useState<Record<string, VerifiedFacilitySession>>({});
 
   const [activeFacilityWorkspace, setActiveFacilityWorkspace] = useState<{ facility: Facility; assignment: FacilityAssignment } | null>(null);
 
@@ -661,119 +687,217 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }));
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline'>('idle');
+  const syncInFlightRef = useRef<Promise<void> | null>(null);
 
-  // Firestore Cloud Synchronization (strictly gated by verified Firebase Auth)
-  const syncWithFirestore = async () => {
+  // Firestore Cloud Synchronization (strictly gated by verified Firebase Auth & deduplicated)
+  const syncWithFirestore = async (): Promise<void> => {
     if (!auth.currentUser || !auth.currentUser.emailVerified) {
       setCloudSyncStatus('idle');
       return;
     }
-    try {
-      setCloudSyncStatus('syncing');
-      await seedFirestoreIfEmpty();
-
-      const [
-        cloudInsts,
-        cloudFacs,
-        cloudBookings,
-        cloudRegs,
-        cloudDemos,
-        cloudUsers,
-        cloudSettings,
-        cloudHandlers,
-        cloudAssignments,
-        cloudLogs,
-        cloudWorkflows,
-        cloudJobs,
-        cloudEmails,
-      ] = await Promise.all([
-        getInstitutionsFromCloud().catch(() => null),
-        getFacilitiesFromCloud().catch(() => null),
-        getBookingsFromCloud().catch(() => null),
-        getRegistrationsFromCloud().catch(() => null),
-        getDemoRequestsFromCloud().catch(() => null),
-        getUsersFromCloud().catch(() => null),
-        getSettingsFromCloud().catch(() => null),
-        getFacilityHandlersFromCloud().catch(() => null),
-        getFacilityAssignmentsFromCloud().catch(() => null),
-        getFacilityApprovalLogsFromCloud().catch(() => null),
-        getAIWorkflowsFromCloud().catch(() => null),
-        getAIAutomationJobsFromCloud().catch(() => null),
-        getEmailDeliveryRecordsFromCloud().catch(() => null),
-      ]);
-
-      if (cloudInsts && cloudInsts.length > 0) {
-        setInstitutions(cloudInsts);
-      }
-      if (cloudFacs && cloudFacs.length > 0) {
-        setFacilities(cloudFacs);
-      }
-      if (cloudBookings && cloudBookings.length > 0) {
-        setBookings(cloudBookings);
-      }
-      if (cloudRegs && cloudRegs.length > 0) {
-        setInstitutionalRegistrations(cloudRegs);
-      }
-      if (cloudDemos && cloudDemos.length > 0) {
-        setDemoRequests(cloudDemos);
-      }
-      if (cloudUsers && cloudUsers.length > 0) {
-        setRegisteredUsers(cloudUsers);
-      }
-      if (cloudSettings) {
-        setPlatformSettings(cloudSettings);
-      }
-      if (cloudHandlers && cloudHandlers.length > 0) {
-        setFacilityHandlers(cloudHandlers);
-      }
-      if (cloudAssignments && cloudAssignments.length > 0) {
-        setFacilityAssignments(cloudAssignments);
-      }
-      if (cloudLogs && cloudLogs.length > 0) {
-        setFacilityApprovalLogs(cloudLogs);
-      }
-      if (cloudWorkflows && cloudWorkflows.length > 0) {
-        const conciergeBuiltIn = INITIAL_AI_WORKFLOWS.find((w) => w.id === 'wf-enterprise-concierge');
-        const merged =
-          conciergeBuiltIn && !cloudWorkflows.some((w) => w.id === 'wf-enterprise-concierge')
-            ? [conciergeBuiltIn, ...cloudWorkflows]
-            : cloudWorkflows;
-        setAiWorkflows(merged);
-      }
-      if (cloudJobs && cloudJobs.length > 0) {
-        setAiAutomationJobs(cloudJobs);
-      }
-      if (cloudEmails && cloudEmails.length > 0) {
-        setEmailDeliveryRecords(cloudEmails);
-      }
-
-      setCloudSyncStatus('synced');
-    } catch (err) {
-      console.warn('Firestore initial sync:', err);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setCloudSyncStatus('offline');
+      return;
     }
+    if (syncInFlightRef.current) {
+      return syncInFlightRef.current;
+    }
+
+    const run = (async () => {
+      try {
+        setCloudSyncStatus('syncing');
+        await seedFirestoreIfEmpty();
+
+        let succeededReads = 0;
+        const track = <T,>(p: Promise<T | null>): Promise<T | null> =>
+          p
+            .then((val) => {
+              if (val !== null) succeededReads += 1;
+              return val;
+            })
+            .catch(() => null);
+
+        const [
+          cloudInsts,
+          cloudFacs,
+          cloudBookings,
+          cloudRegs,
+          cloudDemos,
+          cloudUsers,
+          cloudSettings,
+          cloudHandlers,
+          cloudAssignments,
+          cloudLogs,
+          cloudWorkflows,
+          cloudJobs,
+          cloudEmails,
+        ] = await Promise.all([
+          track(getInstitutionsFromCloud()),
+          track(getFacilitiesFromCloud()),
+          track(getBookingsFromCloud()),
+          track(getRegistrationsFromCloud()),
+          track(getDemoRequestsFromCloud()),
+          track(getUsersFromCloud()),
+          track(getSettingsFromCloud()),
+          track(getFacilityHandlersFromCloud()),
+          track(getFacilityAssignmentsFromCloud()),
+          track(getFacilityApprovalLogsFromCloud()),
+          track(getAIWorkflowsFromCloud()),
+          track(getAIAutomationJobsFromCloud()),
+          track(getEmailDeliveryRecordsFromCloud()),
+        ]);
+
+        if (cloudInsts && cloudInsts.length > 0) {
+          setInstitutions(cloudInsts);
+        }
+        if (cloudFacs && cloudFacs.length > 0) {
+          setFacilities(cloudFacs);
+        }
+        if (cloudBookings && cloudBookings.length > 0) {
+          setBookings(cloudBookings);
+        }
+        if (cloudRegs && cloudRegs.length > 0) {
+          setInstitutionalRegistrations(cloudRegs);
+        }
+        if (cloudDemos && cloudDemos.length > 0) {
+          setDemoRequests(cloudDemos);
+        }
+        if (cloudUsers && cloudUsers.length > 0) {
+          setRegisteredUsers(cloudUsers);
+        }
+        if (cloudSettings) {
+          setPlatformSettings(cloudSettings);
+        }
+        if (cloudHandlers && cloudHandlers.length > 0) {
+          setFacilityHandlers(cloudHandlers);
+        }
+        if (cloudAssignments && cloudAssignments.length > 0) {
+          setFacilityAssignments(cloudAssignments);
+        }
+        if (cloudLogs && cloudLogs.length > 0) {
+          setFacilityApprovalLogs(cloudLogs);
+        }
+        if (cloudWorkflows && cloudWorkflows.length > 0) {
+          const conciergeBuiltIn = INITIAL_AI_WORKFLOWS.find((w) => w.id === 'wf-enterprise-concierge');
+          const merged =
+            conciergeBuiltIn && !cloudWorkflows.some((w) => w.id === 'wf-enterprise-concierge')
+              ? [conciergeBuiltIn, ...cloudWorkflows]
+              : cloudWorkflows;
+          setAiWorkflows(merged);
+        }
+        if (cloudJobs && cloudJobs.length > 0) {
+          setAiAutomationJobs(cloudJobs);
+        }
+        if (cloudEmails && cloudEmails.length > 0) {
+          setEmailDeliveryRecords(cloudEmails);
+        }
+
+        setCloudSyncStatus(succeededReads > 0 ? 'synced' : 'offline');
+      } catch (err) {
+        console.warn('Firestore initial sync:', err);
+        setCloudSyncStatus('offline');
+      } finally {
+        syncInFlightRef.current = null;
+      }
+    })();
+
+    syncInFlightRef.current = run;
+    return run;
   };
 
   const pinLockoutRef = useRef<Record<string, { attempts: number; lockedUntil: number }>>({});
 
   useEffect(() => {
     consumeGoogleRedirectResult().catch(() => null);
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+    const handleOnline = () => {
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        syncWithFirestore().catch(() => {});
+      }
+    };
+    const handleOffline = () => {
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        setCloudSyncStatus('offline');
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser && fbUser.emailVerified) {
         syncWithFirestore();
         const fbEmail = (fbUser.email || '').trim().toLowerCase();
-        try {
-          const stored = sessionStorage.getItem(AUTH_SESSION_KEY);
-          if (stored) {
-            const parsed = JSON.parse(stored) as DemoUserSession;
-            if (parsed?.email && parsed.email.toLowerCase() === fbEmail) {
-              setCurrentUser(parsed);
-              setCurrentRole(parsed.role);
-              setIsLoggedIn(true);
-            }
-          }
-        } catch {
-          // Ignore storage parse failure
+        const displayName = fbUser.displayName?.trim() || fbEmail.split('@')[0];
+
+        // Rehydrate in-memory verified session directly from Firebase Auth + Firestore if needed
+        const [isSuper, cloudInsts, cloudHandler, cloudUser] = await Promise.all([
+          checkSuperAdminCloudAccess(fbUser.uid, fbEmail).catch(() => false),
+          getInstitutionsFromCloud().catch(() => null),
+          getFacilityHandlerProfileFromCloud(fbEmail).catch(() => null),
+          getUserAccountProfileFromCloud(fbUser.uid, fbEmail).catch(() => null),
+        ]);
+
+        const instList = cloudInsts && cloudInsts.length > 0 ? cloudInsts : institutions;
+
+        if (isSuper) {
+          setCurrentUser((prev) =>
+            prev?.email?.toLowerCase() === fbEmail && prev.role === 'super_admin'
+              ? prev
+              : {
+                  name: displayName,
+                  email: fbEmail,
+                  role: 'super_admin',
+                  organization: 'SmartSpace Platform Operations',
+                }
+          );
+          setCurrentRole((prevRole) => (prevRole === 'super_admin' ? prevRole : 'super_admin'));
+          setIsLoggedIn(true);
+          return;
+        }
+
+        const matchedInst = instList.find(
+          (i) =>
+            i.status === 'active' &&
+            (i.assignedAdminEmail.toLowerCase() === fbEmail || i.contactEmail.toLowerCase() === fbEmail)
+        );
+        if (matchedInst) {
+          setInstitutionIdState(matchedInst.id);
+          setCurrentUser({
+            name: matchedInst.assignedAdminName || displayName,
+            email: fbEmail,
+            role: 'university_admin',
+            organization: `${matchedInst.shortName} Facilities Office`,
+          });
+          setCurrentRole('university_admin');
+          setIsLoggedIn(true);
+          return;
+        }
+
+        if (cloudHandler && cloudHandler.status === 'active') {
+          const handlerInst = instList.find((i) => i.id === cloudHandler.institutionId);
+          setInstitutionIdState(cloudHandler.institutionId);
+          setCurrentUser({
+            name: cloudHandler.fullName || displayName,
+            email: fbEmail,
+            role: 'facility_handler',
+            organization: `${handlerInst?.shortName || 'Campus'} Facility Personnel`,
+          });
+          setCurrentRole('facility_handler');
+          setIsLoggedIn(true);
+          return;
+        }
+
+        if (cloudUser && cloudUser.status === 'active') {
+          const userInst = instList.find((i) => i.id === cloudUser.institutionId);
+          if (userInst) setInstitutionIdState(userInst.id);
+          const resolvedRole: UserRole = cloudUser.role || 'student';
+          setCurrentUser({
+            name: cloudUser.fullName || displayName,
+            email: fbEmail,
+            role: resolvedRole,
+            organization: cloudUser.organizationOrDept || userInst?.shortName || 'Campus Organization',
+          });
+          setCurrentRole(resolvedRole);
+          setIsLoggedIn(true);
         }
       } else {
         setCloudSyncStatus('idle');
@@ -789,7 +913,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       }
     });
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   const updatePlatformSettings = (updates: Partial<PlatformSettings>) => {
@@ -864,14 +992,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     institutionId?: string;
     institutionName?: string;
   }) => {
-    try {
-      fetch('/api/auth/record-activity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(eventData),
-      }).catch((err) => console.warn('Could not record activity to backend API:', err));
-    } catch (e) {
-      console.warn('Network call error in recordAuthEvent:', e);
+    if (auth.currentUser && auth.currentUser.emailVerified) {
+      getAuthHeaders()
+        .then((headers) =>
+          fetch('/api/auth/record-activity', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              role: eventData.role,
+              status: eventData.status,
+              eventType: eventData.eventType,
+              institutionId: eventData.institutionId,
+              institutionName: eventData.institutionName,
+            }),
+          })
+        )
+        .catch(() => null);
     }
 
     const d = new Date();
@@ -886,7 +1022,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       formattedDate: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       status: eventData.status,
       eventType: eventData.eventType,
-      ipAddress: '120.28.16.84',
+      ipAddress: 'Verified Session',
       sessionActive: eventData.status === 'success' && eventData.eventType !== 'LOGOUT',
     };
 
@@ -901,7 +1037,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
-  // Internal verified session setter (only called after verified Firebase Authentication)
+  // Internal verified session setter (strictly in React memory; never stored in Web Storage)
   const establishVerifiedSession = (
     userSession: DemoUserSession,
     role: UserRole,
@@ -912,12 +1048,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCurrentUser(userSession);
     setIsLoggedIn(true);
     setActiveView(targetView);
-
-    try {
-      sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(userSession));
-    } catch (e) {
-      console.warn('Failed to save auth session:', e);
-    }
 
     const activeInst = instObj || institutions.find((i) => i.id === institutionId) || institutions[0];
     recordAuthEvent({
@@ -1288,23 +1418,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     contactNumber: string;
     password?: string;
   }): { success: boolean; message: string; error?: string } => {
-    const cleanEmail = data.officialEmail.trim().toLowerCase();
-    if (!data.institutionName.trim()) {
+    const cleanEmail = sanitizeTextInput(data.officialEmail, 150).toLowerCase();
+    const cleanInstName = sanitizeTextInput(data.institutionName, 200);
+    const cleanPerson = sanitizeTextInput(data.contactPerson, 150);
+    const cleanPhone = sanitizeTextInput(data.contactNumber, 50);
+
+    if (!cleanInstName) {
       return { success: false, message: '', error: 'Institution name is required.' };
     }
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    if (!isValidEmailAddress(cleanEmail)) {
       return { success: false, message: '', error: 'Please enter a valid official institutional email address.' };
     }
-    if (!data.contactPerson.trim()) {
+    if (!cleanPerson) {
       return { success: false, message: '', error: 'Official contact person name is required.' };
     }
-    if (!data.contactNumber.trim()) {
+    if (!cleanPhone) {
       return { success: false, message: '', error: 'Contact phone/telephone number is required.' };
     }
 
-    // Check duplicate pending or active
     const existing = institutions.find(
-      (i) => i.name.toLowerCase() === data.institutionName.trim().toLowerCase()
+      (i) => i.name.toLowerCase() === cleanInstName.toLowerCase()
     );
     if (existing) {
       return {
@@ -1316,14 +1449,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const newRequest: InstitutionalRegistrationRequest = {
       id: `req-${Date.now().toString(36)}`,
-      institutionName: data.institutionName.trim(),
+      institutionName: cleanInstName,
       institutionType: data.institutionType,
       officialEmail: cleanEmail,
-      contactPerson: data.contactPerson.trim(),
-      contactNumber: data.contactNumber.trim(),
+      contactPerson: cleanPerson,
+      contactNumber: cleanPhone,
       submittedAt: new Date().toISOString().split('T')[0],
       status: 'pending',
-      assignedAdminName: data.contactPerson.trim(),
+      assignedAdminName: cleanPerson,
       assignedAdminEmail: cleanEmail,
       notes: 'New institutional onboarding application submitted via SmartSpace Access Portal.',
     };
@@ -1523,25 +1656,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     preferredDate?: string;
     message?: string;
   }): { success: boolean; message: string; error?: string } => {
-    if (!data.institutionName.trim() || !data.contactName.trim() || !data.contactEmail.trim()) {
+    const cleanInst = sanitizeTextInput(data.institutionName, 200);
+    const cleanName = sanitizeTextInput(data.contactName, 150);
+    const cleanEmail = sanitizeTextInput(data.contactEmail, 150).toLowerCase();
+
+    if (!cleanInst || !cleanName || !isValidEmailAddress(cleanEmail)) {
       return {
         success: false,
         message: '',
-        error: 'Please provide university name, contact person name, and official email.',
+        error: 'Please provide university name, contact person name, and a valid official email.',
       };
     }
 
     const newDemo: InstitutionalDemoRequest = {
       id: `demo-${Date.now().toString(36)}`,
-      institutionName: data.institutionName.trim(),
-      institutionType: data.institutionType?.trim() || 'Higher Education Institution',
-      contactName: data.contactName.trim(),
-      contactEmail: data.contactEmail.trim().toLowerCase(),
-      contactNumber: data.contactNumber.trim(),
-      designation: data.designation.trim() || 'Institutional Administrator',
-      estimatedFacilities: data.estimatedFacilities || '10-25 Spaces',
-      preferredDate: data.preferredDate || '',
-      message: data.message?.trim() || '',
+      institutionName: cleanInst,
+      institutionType: sanitizeTextInput(data.institutionType || 'Higher Education Institution', 100),
+      contactName: cleanName,
+      contactEmail: cleanEmail,
+      contactNumber: sanitizeTextInput(data.contactNumber, 50),
+      designation: sanitizeTextInput(data.designation || 'Institutional Administrator', 100),
+      estimatedFacilities: sanitizeTextInput(data.estimatedFacilities || '10-25 Spaces', 100),
+      preferredDate: sanitizeTextInput(data.preferredDate || '', 30),
+      message: sanitizeTextInput(data.message || '', 1000, true),
       submittedAt: new Date().toISOString().split('T')[0],
       status: 'new',
     };
@@ -1666,8 +1803,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Set institution helper
   const setInstitutionId = (id: string) => {
-    setInstitutionIdState(id);
-    localStorage.setItem(INSTITUTION_STORAGE_KEY, id);
+    const cleanId = sanitizeTextInput(id, 100);
+    if (!/^[a-z0-9-]+$/i.test(cleanId)) return;
+    setInstitutionIdState(cleanId);
+    try {
+      localStorage.setItem(INSTITUTION_STORAGE_KEY, cleanId);
+    } catch {
+      // Ignore storage errors
+    }
     setSelectedFacility(null);
   };
 
@@ -1766,19 +1909,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     }
 
-    // Validation
-    if (!data.eventName.trim()) {
-      return { success: false, error: 'Event or activity title is required.' };
-    }
-    if (!data.date) {
-      return { success: false, error: 'Reservation date is required.' };
-    }
-    if (!data.startTime || !data.endTime) {
-      return { success: false, error: 'Both start time and end time are required.' };
+    // Centralized sanitized field & email validation
+    const validated = validateBookingFields({
+      eventName: data.eventName,
+      purpose: data.purpose,
+      date: data.date,
+      startTime: data.startTime,
+      endTime: data.endTime,
+      attendees: data.attendees,
+      requesterName: data.requesterName || currentUser?.name || 'Campus Requester',
+      requesterEmail: data.requesterEmail || currentUser?.email || '',
+      organization: data.organization,
+      notes: data.notes,
+    });
+    if (!validated.valid || !validated.sanitized) {
+      return { success: false, error: validated.error || 'Invalid booking details.' };
     }
 
-    const [sh, sm] = data.startTime.split(':').map(Number);
-    const [eh, em] = data.endTime.split(':').map(Number);
+    const clean = validated.sanitized;
+    const [sh, sm] = clean.startTime.split(':').map(Number);
+    const [eh, em] = clean.endTime.split(':').map(Number);
     const startMins = sh * 60 + sm;
     const endMins = eh * 60 + em;
 
@@ -1786,19 +1936,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'End time must be later than start time.' };
     }
 
-    if (data.attendees <= 0) {
-      return { success: false, error: 'Expected attendees must be at least 1 person.' };
-    }
-
-    if (data.attendees > facility.capacity) {
+    if (clean.attendees > facility.capacity) {
       return {
         success: false,
-        error: `Expected attendees (${data.attendees}) exceed the maximum seating capacity (${facility.capacity} seats) for ${facility.name}.`,
+        error: `Expected attendees (${clean.attendees}) exceed the maximum seating capacity (${facility.capacity} seats) for ${facility.name}.`,
       };
     }
 
     // Check conflict with existing approved bookings
-    const conflict = checkTimeConflict(data.facilityId, data.date, data.startTime, data.endTime);
+    const conflict = checkTimeConflict(data.facilityId, clean.date, clean.startTime, clean.endTime);
     if (conflict.hasConflict && conflict.conflictingBooking) {
       return {
         success: false,
@@ -1806,7 +1952,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     }
 
-    // Generate unique demo reference
+    // Generate unique reference
     const prefix = `${isExternal ? 'EXT-' : ''}${hostInstitution.shortName.replace(/[^A-Z]/g, '') || 'SS'}`;
     const year = new Date().getFullYear();
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -1815,20 +1961,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const newBooking: BookingRequest = {
       id: 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 5),
       referenceNumber,
-      institutionId: hostInstitution.id, // Host university owns the facility & review queue
+      institutionId: hostInstitution.id,
       facilityId: data.facilityId,
       facilityName: facility.name,
-      eventName: data.eventName.trim(),
-      purpose: data.purpose.trim() || 'Academic Activity',
-      date: data.date,
-      startTime: data.startTime,
-      endTime: data.endTime,
-      attendees: data.attendees,
-      requesterName: data.requesterName.trim() || (currentUser?.name || 'Demo Requester'),
+      eventName: clean.eventName,
+      purpose: clean.purpose,
+      date: clean.date,
+      startTime: clean.startTime,
+      endTime: clean.endTime,
+      attendees: clean.attendees,
+      requesterName: clean.requesterName,
       requesterRole: data.requesterRole,
-      requesterEmail: data.requesterEmail.trim() || (currentUser?.email || 'user@ctu.edu.ph'),
-      organization: data.organization?.trim(),
-      notes: data.notes?.trim(),
+      requesterEmail: clean.requesterEmail,
+      organization: clean.organization || undefined,
+      notes: clean.notes || undefined,
       status: 'pending',
       createdAt: new Date().toISOString(),
       requesterInstitutionId: requesterInstitution.id,
@@ -1837,7 +1983,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     setBookings((prev) => [newBooking, ...prev]);
-    saveBookingToCloud(newBooking).catch((err) => console.warn('Cloud sync (newBooking):', err));
+    saveBookingToCloud(newBooking).catch(() => {});
     addToast(
       'success',
       isExternal ? 'External Request Submitted' : 'Request Submitted (Pending)',
@@ -2016,8 +2162,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     try {
-      const enteredHash = await hashAccessCodeClient(assignment.id, params.accessCode);
-      if (enteredHash !== assignment.accessCodeHash) {
+      const codeMatched = await verifyAccessCodeHashClient(
+        assignment.id,
+        params.accessCode,
+        assignment.accessCodeHash
+      );
+      if (!codeMatched) {
         const nextAttempts = (lockout?.attempts || 0) + 1;
         const lockedUntil = nextAttempts >= 5 ? now + 60 * 1000 : 0;
         pinLockoutRef.current[lockoutKey] = { attempts: nextAttempts, lockedUntil };
@@ -2376,11 +2526,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setFacilityApprovalLogs((prev) => [auditLog, ...prev]);
     saveFacilityApprovalLogToCloud(auditLog).catch((e) => console.warn('Cloud sync approval log:', e));
 
-    fetch('/api/facility-handlers/record-log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(auditLog),
-    }).catch((e) => console.warn('Backend record-log:', e));
+    getAuthHeaders()
+      .then((headers) =>
+        fetch('/api/facility-handlers/record-log', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(auditLog),
+        })
+      )
+      .catch(() => null);
 
     addToast('success', 'Permit Issued', `Booking ${booking.referenceNumber} approved by ${session.handlerName} (Permit: ${permitRef}).`);
     return { success: true };
@@ -2449,11 +2603,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setFacilityApprovalLogs((prev) => [auditLog, ...prev]);
     saveFacilityApprovalLogToCloud(auditLog).catch((e) => console.warn('Cloud sync reject log:', e));
 
-    fetch('/api/facility-handlers/record-log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(auditLog),
-    }).catch((e) => console.warn('Backend record-log:', e));
+    getAuthHeaders()
+      .then((headers) =>
+        fetch('/api/facility-handlers/record-log', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(auditLog),
+        })
+      )
+      .catch(() => null);
 
     addToast('info', 'Request Rejected', `Booking ${booking.referenceNumber} rejected. Reason logged in audit history.`);
     return { success: true };
@@ -2616,8 +2774,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     }
 
-    const enteredHash = await hashAccessCodeClient(assignment.id, req.accessCode);
-    if (enteredHash !== assignment.accessCodeHash) {
+    const pinMatched = await verifyAccessCodeHashClient(
+      assignment.id,
+      req.accessCode,
+      assignment.accessCodeHash
+    );
+    if (!pinMatched) {
       const nextAttempts = (lockout?.attempts || 0) + 1;
       const lockedUntil = nextAttempts >= 5 ? nowMs + 60 * 1000 : 0;
       pinLockoutRef.current[lockoutKey] = { attempts: nextAttempts, lockedUntil };
@@ -2787,9 +2949,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const rejectedCount = bookings.filter((b) => b.status === 'rejected').length;
 
     try {
+      const authHeaders = await getAuthHeaders();
       const resp = await fetch('/api/ai/diagnostics', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           institutionsCount: institutions.length,
           facilitiesCount: facilities.length,
@@ -2870,9 +3033,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     try {
+      const authHeaders = await getAuthHeaders();
       const resp = await fetch('/api/ai/run-workflow', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({
           workflowId: wf.id,
           workflowName: wf.name,
@@ -3131,9 +3295,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const fmtNum = (val: number | null) => (val === null ? 'Not recorded' : val.toString());
 
       return [
-        `"${p.identifier}"`,
-        `"${p.userType}"`,
-        `"${p.collegeOrDepartment}"`,
+        sanitizeCsvCell(p.identifier),
+        sanitizeCsvCell(p.userType),
+        sanitizeCsvCell(p.collegeOrDepartment),
         fmtBool(t[1]?.completed),
         fmtBool(t[1]?.neededAssistance),
         fmtNum(t[1]?.completionTimeSeconds),
@@ -3155,27 +3319,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         fmtNum(p.ratings.easeOfUse),
         fmtNum(p.ratings.usefulness),
         fmtNum(p.ratings.overallExperience),
-        `"${(p.openEnded.qFindFacilityEasy || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.qAvailabilityClear || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.qBookingFormClear || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.qStatusEasyToLocate || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.qConfusionOrDifficulty || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.qWhatToChange || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.q1CurrentProcess || '').replace(/"/g, '""')}"`,
-        `"${(p.openEnded.q2CurrentDifficulties || '').replace(/"/g, '""')}"`,
-        `"${(p.testerNotes || '').replace(/"/g, '""')}"`,
-        `"${(p.interviewSummary || '').replace(/"/g, '""')}"`,
+        sanitizeCsvCell(p.openEnded.qFindFacilityEasy || ''),
+        sanitizeCsvCell(p.openEnded.qAvailabilityClear || ''),
+        sanitizeCsvCell(p.openEnded.qBookingFormClear || ''),
+        sanitizeCsvCell(p.openEnded.qStatusEasyToLocate || ''),
+        sanitizeCsvCell(p.openEnded.qConfusionOrDifficulty || ''),
+        sanitizeCsvCell(p.openEnded.qWhatToChange || ''),
+        sanitizeCsvCell(p.openEnded.q1CurrentProcess || ''),
+        sanitizeCsvCell(p.openEnded.q2CurrentDifficulties || ''),
+        sanitizeCsvCell(p.testerNotes || ''),
+        sanitizeCsvCell(p.interviewSummary || ''),
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvPayload = [headers.map((h) => sanitizeCsvCell(h)).join(','), ...rows].join('\r\n');
+    const url = URL.createObjectURL(new Blob([csvPayload], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `smartspace_validation_data_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 
     addToast('success', 'CSV Exported', 'Downloaded validation session data.');
   };

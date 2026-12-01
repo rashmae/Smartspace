@@ -660,7 +660,12 @@ export async function saveEmailDeliveryRecordsToCloud(records: EmailDeliveryReco
 // ==========================================
 // INITIAL DATABASE SEEDER (Super-Admin Only)
 // ==========================================
+let hasVerifiedNonEmptySeed = false;
+
 export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: number }> {
+  if (hasVerifiedNonEmptySeed) {
+    return { seeded: false, count: 0 };
+  }
   const user = getVerifiedAuthUser();
   if (!user || !isBootstrappedSuperAdminEmail(user.email)) {
     return { seeded: false, count: 0 };
@@ -668,21 +673,23 @@ export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: 
   try {
     const existingInstitutions = await getDocs(collection(db, COLLECTIONS.INSTITUTIONS));
     if (!existingInstitutions.empty) {
+      hasVerifiedNonEmptySeed = true;
       return { seeded: false, count: existingInstitutions.size };
     }
 
-    for (const inst of DEMO_INSTITUTIONS) {
-      await setDoc(doc(db, COLLECTIONS.INSTITUTIONS, inst.id), inst);
-    }
-    for (const fac of INITIAL_FACILITIES) {
-      await setDoc(doc(db, COLLECTIONS.FACILITIES, fac.id), sanitizeForFirestore(fac));
-    }
-    for (const b of INITIAL_BOOKINGS) {
-      await setDoc(doc(db, COLLECTIONS.BOOKINGS, b.id), sanitizeForFirestore(b));
-    }
-    await saveFacilityHandlersToCloud(INITIAL_FACILITY_HANDLERS);
-    await saveFacilityAssignmentsToCloud(INITIAL_FACILITY_ASSIGNMENTS);
+    await Promise.all([
+      ...DEMO_INSTITUTIONS.map((inst) => setDoc(doc(db, COLLECTIONS.INSTITUTIONS, inst.id), inst)),
+      ...INITIAL_FACILITIES.map((fac) =>
+        setDoc(doc(db, COLLECTIONS.FACILITIES, fac.id), sanitizeForFirestore(fac))
+      ),
+      ...INITIAL_BOOKINGS.map((b) =>
+        setDoc(doc(db, COLLECTIONS.BOOKINGS, b.id), sanitizeForFirestore(b))
+      ),
+      saveFacilityHandlersToCloud(INITIAL_FACILITY_HANDLERS),
+      saveFacilityAssignmentsToCloud(INITIAL_FACILITY_ASSIGNMENTS),
+    ]);
 
+    hasVerifiedNonEmptySeed = true;
     return {
       seeded: true,
       count: DEMO_INSTITUTIONS.length + INITIAL_FACILITIES.length + INITIAL_BOOKINGS.length,

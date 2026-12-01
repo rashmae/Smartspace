@@ -2,6 +2,7 @@ import React from 'react';
 import { useRouter } from '../router/RouterContext';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
 import { BUSINESS_CONFIG } from '../config/business';
+import { PRICING_PLANS, formatPHP } from '../data/pricingPlans';
 import { useConsent } from '../context/ConsentContext';
 import {
   AlertTriangle,
@@ -185,23 +186,29 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
             className="cursor-pointer hover:opacity-90 transition-opacity shrink-0"
             aria-label="SmartSpace Home"
           >
             <SmartSpaceLogo size={32} compact={true} />
-          </button>
+          </a>
 
           <nav aria-label="Legal documents navigation" className="hidden lg:flex items-center gap-1.5">
             {LEGAL_NAV_ITEMS.map((item) => {
               const active = item.slug === page;
               return (
-                <button
+                <a
                   key={item.slug}
-                  type="button"
-                  onClick={() => navigate(item.path)}
+                  href={item.path}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.path);
+                  }}
                   aria-current={active ? 'page' : undefined}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
                     active
@@ -211,28 +218,34 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                 >
                   {item.icon}
                   <span>{item.label}</span>
-                </button>
+                </a>
               );
             })}
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#0077C8] hover:bg-slate-100 transition-colors flex items-center gap-1 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Home</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/request-demo')}
+            </a>
+            <a
+              href="/request-demo"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/request-demo');
+              }}
               className="px-3.5 py-1.5 rounded-lg bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
             >
               <span>Request Demo</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
 
@@ -242,17 +255,20 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
             {LEGAL_NAV_ITEMS.map((item) => {
               const active = item.slug === page;
               return (
-                <button
+                <a
                   key={item.slug}
-                  type="button"
-                  onClick={() => navigate(item.path)}
+                  href={item.path}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.path);
+                  }}
                   aria-current={active ? 'page' : undefined}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
                     active ? 'bg-[#0B1528] text-white' : 'bg-white text-slate-700 border border-slate-200'
                   }`}
                 >
                   {item.label}
-                </button>
+                </a>
               );
             })}
           </div>
@@ -271,14 +287,17 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
               </div>
               <nav aria-label="Section index" className="space-y-1">
                 {meta.toc.map((entry) => (
-                  <button
+                  <a
                     key={entry.id}
-                    type="button"
-                    onClick={() => scrollToAnchor(entry.id)}
+                    href={`#${entry.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToAnchor(entry.id);
+                    }}
                     className="block w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-[#0077C8] hover:bg-blue-50/70 transition-colors cursor-pointer"
                   >
                     {entry.label}
-                  </button>
+                  </a>
                 ))}
               </nav>
             </div>
@@ -738,17 +757,21 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                     SmartSpace is currently a <strong>{BUSINESS_CONFIG.stage}</strong>. {BUSINESS_CONFIG.paymentMethods}
                   </p>
                   <p>
-                    <strong>{BUSINESS_CONFIG.plannedPlansSummary}</strong> Future institutional scopes under evaluation include:
+                    Billing is not open yet during the free pilot. Planned institutional plans under review for commercial launch include:
                   </p>
                   <ul className="list-disc pl-5 space-y-1.5">
-                    {BUSINESS_CONFIG.indicativePlans.map((plan) => (
+                    {PRICING_PLANS.map((plan) => (
                       <li key={plan.id}>
-                        <strong>{plan.name}:</strong> {plan.scopeSummary}
+                        <strong>{plan.name}:</strong>{' '}
+                        {plan.monthlyPrice === 0
+                          ? `${formatPHP(0)} for ${plan.durationNote} (${plan.limits.slice(0, 2).join(', ')})`
+                          : `Planned rate of ${formatPHP(plan.monthlyPrice)}/month or ${formatPHP(plan.annualPrice)}/year (${plan.limits[0]})`}
+                        . {plan.description}
                       </li>
                     ))}
                   </ul>
                   <p>
-                    <strong>Billing Cycle:</strong> {BUSINESS_CONFIG.billingCycle}
+                    <strong>Billing Cycle:</strong> Once paid plans open, Monthly and Annual (10 months billed once a year) options are planned; commercial billing dates and tax details will be confirmed in writing prior to charging.
                   </p>
                 </section>
 
@@ -881,14 +904,17 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
 
           <div className="flex flex-wrap gap-4 font-semibold">
             {LEGAL_NAV_ITEMS.map((item) => (
-              <button
+              <a
                 key={item.slug}
-                type="button"
-                onClick={() => navigate(item.path)}
+                href={item.path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(item.path);
+                }}
                 className="hover:text-[#0077C8] transition-colors cursor-pointer"
               >
                 {item.label}
-              </button>
+              </a>
             ))}
             <button
               type="button"

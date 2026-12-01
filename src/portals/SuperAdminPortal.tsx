@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { useApp } from '../context/AppContext';
+import { auth } from '../lib/firebase';
 import { BUSINESS_CONFIG } from '../config/business';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
 import { SuperAdminView, SuperAdminSectionId } from '../components/SuperAdminView';
@@ -82,12 +83,24 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
 
   const isLoginPage = currentPath === '/superadmin/login';
 
-  // Fetch non-sensitive server-side security status only when local dev server exists
+  // Fetch server security status only after Super Admin Firebase session is verified
   useEffect(() => {
-    if (isLoginPage || currentPath === '/superadmin/dashboard') {
-      fetch('/api/superadmin/security-status').catch(() => null);
+    if (
+      !isLoginPage &&
+      currentPath === '/superadmin/dashboard' &&
+      currentUser?.role === 'super_admin' &&
+      auth.currentUser
+    ) {
+      auth.currentUser
+        .getIdToken()
+        .then((token) =>
+          fetch('/api/superadmin/security-status', {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        )
+        .catch(() => null);
     }
-  }, [isLoginPage, currentPath]);
+  }, [isLoginPage, currentPath, currentUser]);
 
   // -------------------------------------------------------------
   // 1. SUPER ADMIN LOGIN (/superadmin/login)
@@ -113,17 +126,28 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
         {/* Global Nav Bar */}
         <header className="bg-white border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <button type="button" aria-label="SmartSpace Home" onClick={() => navigate('/')} className="cursor-pointer hover:opacity-95">
+            <a
+              href="/"
+              aria-label="SmartSpace Home"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/');
+              }}
+              className="cursor-pointer hover:opacity-95"
+            >
               <SmartSpaceLogo size={34} showTagline={false} theme="light" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/access')}
+            </a>
+            <a
+              href="/access"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/access');
+              }}
               className="text-xs font-semibold text-slate-600 hover:text-indigo-700 flex items-center gap-1.5 cursor-pointer py-2 px-3 rounded-lg hover:bg-slate-50 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Access Gateway</span>
-            </button>
+            </a>
           </div>
         </header>
 

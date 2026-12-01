@@ -98,9 +98,9 @@ export const AdminRequestsView: React.FC = () => {
                 {currentInstitution.name}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Pending Facility Clearance Requests
-            </h1>
+            </h2>
             <p className="text-xs text-slate-300 mt-1">
               Evaluate reservation requests, inspect automated schedule conflict checks, and issue official permits or rejection notices.
             </p>

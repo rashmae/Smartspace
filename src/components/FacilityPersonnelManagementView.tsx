@@ -188,9 +188,9 @@ export const FacilityPersonnelManagementView: React.FC = () => {
               <Shield className="w-3.5 h-3.5" />
               <span>University Administrator Authority</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               Facility Personnel & Secure Booking Approval Management
-            </h1>
+            </h2>
             <p className="text-sm text-purple-200 leading-relaxed">
               Designate authorized personnel to specific campus venues, enforce individual facility-specific access code credentials, configure primary & backup handlers, and monitor live approval queues.
             </p>
