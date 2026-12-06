@@ -1309,6 +1309,8 @@ export interface GlassyShellProps<T extends string = string> {
   footerRight?: ReactNode;
   initialTheme?: GlassyTheme;
   panelFrost?: number;
+  backgroundImage?: string;
+  backgroundScrim?: number;
   fixedScroll?: boolean;
   animationKey?: string;
   children: ReactNode;
@@ -1406,6 +1408,8 @@ export function GlassyShell<T extends string>({
   footerRight,
   initialTheme = 'light',
   panelFrost = 14,
+  backgroundImage,
+  backgroundScrim = 0.16,
   fixedScroll = false,
   animationKey,
   children,
@@ -1515,11 +1519,23 @@ export function GlassyShell<T extends string>({
       <style>{dashboardStyles}</style>
       <img
         className="gd-background"
-        src={studioBackdropImg}
+        src={backgroundImage || studioBackdropImg}
         alt=""
         aria-hidden="true"
         fetchPriority="high"
       />
+      {backgroundScrim > 0 && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: -1,
+            pointerEvents: 'none',
+            backgroundColor: `rgba(15, 23, 42, ${Math.max(0, Math.min(0.7, backgroundScrim))})`,
+          }}
+        />
+      )}
 
       <div className="gd-surround">
         <header className="gd-top">

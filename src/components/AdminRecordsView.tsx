@@ -25,7 +25,8 @@ export const AdminRecordsView: React.FC = () => {
   const { 
     institutionBookings, 
     currentInstitution, 
-    institutionFacilities,
+    handledFacilities,
+    isLoggedIn,
     resetBookingsToDefault,
     addToast
   } = useApp();
@@ -216,15 +217,17 @@ export const AdminRecordsView: React.FC = () => {
             <span>Verify Workbook</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowResetConfirm(true)}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-            title="Reset to default initial demonstration records"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Reset Demo Records</span>
-          </button>
+          {!isLoggedIn && (
+            <button
+              type="button"
+              onClick={() => setShowResetConfirm(true)}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              title="Reset to default initial demonstration records"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Reset Demo Records</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -260,8 +263,8 @@ export const AdminRecordsView: React.FC = () => {
               onChange={(e) => setFacilityFilter(e.target.value)}
               className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
             >
-              <option value="All">All Facilities</option>
-              {institutionFacilities.map((f) => (
+              <option value="All">All Handled Facilities</option>
+              {handledFacilities.map((f) => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </select>
@@ -489,13 +492,13 @@ export const AdminRecordsView: React.FC = () => {
         )}
       </div>
 
-      {/* Prototype Persistence Disclosure */}
+      {/* Scoped Records Disclosure */}
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-500 flex items-start gap-2">
         <AlertCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
         <div>
-          <strong>Prototype Data Scope Notice:</strong>
+          <strong>Facility-Scoped Access Notice:</strong>
           <span className="ml-1">
-            Reservation records in this MVP are persisted locally in the tester’s browser session for demonstration purposes. This is not a centralized cloud database across remote concurrent devices.
+            Reservation records displayed here are strictly limited to facilities you are assigned to handle or have unlocked within {currentInstitution.shortName}.
           </span>
         </div>
       </div>

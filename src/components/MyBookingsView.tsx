@@ -36,12 +36,13 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
 }) => {
   const {
     userBookings,
-    institutionBookings,
+    facilityBusySlots,
     institutionFacilities,
     allFacilities,
     allInstitutions,
     currentInstitution,
     currentUser,
+    isLoggedIn,
     checkTimeConflict,
     cancelBooking,
     setActiveView,
@@ -55,17 +56,44 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   const [selectedBookingForPermit, setSelectedBookingForPermit] = useState<BookingRequest | null>(null);
   const [modalPrefillSlot, setModalPrefillSlot] = useState<PrefilledBookingSlot | null>(null);
 
-  // Merge user's own reservations (across all campuses) with campus approved slots (masked as "Reserved" inside ReservationCalendar)
+  // Merge user's own reservations with anonymized campus busy slots (no other users' details)
   const calendarBookings = useMemo(() => {
     const byId = new Map<string, BookingRequest>();
     for (const b of userBookings) byId.set(b.id, b);
-    for (const b of institutionBookings) {
-      if (b.status === 'approved' && !byId.has(b.id)) {
-        byId.set(b.id, b);
+    for (const slot of facilityBusySlots) {
+      const slotBookingId = `busy-${slot.id}`;
+      const overlapsOwnApproved = userBookings.some(
+        (b) =>
+          b.status === 'approved' &&
+          b.facilityId === slot.facilityId &&
+          b.date === slot.date &&
+          b.startTime === slot.startTime &&
+          b.endTime === slot.endTime
+      );
+      if (!overlapsOwnApproved && !byId.has(slotBookingId)) {
+        const fac = allFacilities.find((f) => f.id === slot.facilityId);
+        byId.set(slotBookingId, {
+          id: slotBookingId,
+          referenceNumber: 'RESERVED',
+          institutionId: slot.institutionId,
+          facilityId: slot.facilityId,
+          facilityName: fac?.name || 'Campus Facility',
+          eventName: 'Reserved',
+          purpose: 'Reserved',
+          date: slot.date,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          attendees: 0,
+          requesterName: '',
+          requesterRole: 'Student',
+          requesterEmail: '',
+          status: 'approved',
+          createdAt: '',
+        });
       }
     }
     return Array.from(byId.values());
-  }, [userBookings, institutionBookings]);
+  }, [userBookings, facilityBusySlots, allFacilities]);
 
   const calendarFacilities = useMemo(() => {
     const byId = new Map(institutionFacilities.map((f) => [f.id, f]));
@@ -269,21 +297,24 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
             <div>
               <strong>Pending Administrative Review:</strong>
               <span className="ml-1 text-slate-600">
-                You have <span className="tabular-nums font-semibold text-slate-900">{pendingCount}</span> request(s) awaiting physical plant clearance. Switch to University Admin to review in demo mode.
+                You have <span className="tabular-nums font-semibold text-slate-900">{pendingCount}</span> request(s) awaiting facility handler clearance.
+                {!isLoggedIn && ' Switch to University Admin to review in demo mode.'}
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setCurrentRole('university_admin');
-              setActiveView('admin-requests');
-            }}
-            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1"
-          >
-            <span>Switch to Admin Review</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {!isLoggedIn && (
+            <button
+              type="button"
+              onClick={() => {
+                setCurrentRole('university_admin');
+                setActiveView('admin-requests');
+              }}
+              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1"
+            >
+              <span>Switch to Admin Review</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
 

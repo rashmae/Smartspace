@@ -9,16 +9,11 @@ import { FacilityDirectory } from '../components/FacilityDirectory';
 import { BookingForm, PrefilledBookingSlot } from '../components/BookingForm';
 import { MyBookingsView } from '../components/MyBookingsView';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useWorkspaceBackground } from '../lib/workspaceBackground';
 import {
-  FloatingPanelBody,
-  FloatingPanelButton,
-  FloatingPanelCloseButton,
-  FloatingPanelContent,
-  FloatingPanelFooter,
-  FloatingPanelHeader,
-  FloatingPanelRoot,
-  FloatingPanelTrigger,
-} from '../components/ui/floating-panel';
+  BackgroundThemeQuickPopover,
+  WorkspaceBackgroundCustomizer,
+} from '../components/WorkspaceBackgroundCustomizer';
 import {
   GlassyBadge,
   GlassyCounter,
@@ -76,6 +71,10 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
   } = useApp();
 
   const { recordFormConsent } = useConsent();
+  const { backgroundImageUrl, backgroundScrimOpacity } = useWorkspaceBackground(
+    'end_user',
+    currentUser?.email
+  );
 
   // Internal dashboard sub-view
   const [activeTab, setActiveTab] = useState<'overview' | 'directory' | 'new-booking' | 'my-reservations' | 'profile'>(
@@ -647,6 +646,8 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
     <GlassyShell
       workspaceTitle="SMARTSPACE"
       workspaceSubtitle={`${currentInstitution.shortName} · ${currentInstitution.city}`}
+      backgroundImage={backgroundImageUrl}
+      backgroundScrim={backgroundScrimOpacity}
       navItems={navItems}
       activeId={activeTab}
       onSelect={(id) => {
@@ -676,43 +677,11 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
       }
       viewActions={
         <>
-          <FloatingPanelRoot align="right">
-            <FloatingPanelTrigger
-              title="Quick Workspace Jump"
-              className="gd-secondary"
-            >
-              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Quick Jump</span>
-            </FloatingPanelTrigger>
-            <FloatingPanelContent className="w-64">
-              <FloatingPanelHeader>Workspace Navigation</FloatingPanelHeader>
-              <FloatingPanelBody className="space-y-1 p-2">
-                <FloatingPanelButton onClick={() => setActiveTab('overview')}>
-                  <LayoutDashboard className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-                  <span>Command Center</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton onClick={() => setActiveTab('directory')}>
-                  <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-                  <span>Facility Directory</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton onClick={() => setActiveTab('new-booking')}>
-                  <Plus className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-                  <span>Submit Reservation</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton onClick={() => setActiveTab('my-reservations')}>
-                  <CalendarCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                  <span>My Bookings ({userBookings.length})</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton onClick={() => setActiveTab('profile')}>
-                  <User className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-                  <span>Account Profile</span>
-                </FloatingPanelButton>
-              </FloatingPanelBody>
-              <FloatingPanelFooter>
-                <FloatingPanelCloseButton label="Close" />
-              </FloatingPanelFooter>
-            </FloatingPanelContent>
-          </FloatingPanelRoot>
+          <BackgroundThemeQuickPopover
+            portalRole="end_user"
+            userKey={currentUser?.email}
+            onOpenAppearanceSettings={() => setActiveTab('profile')}
+          />
 
           {activeTab === 'overview' && userBookings.length > 0 && (
             <button type="button" className="gd-secondary gd-export" onClick={exportUserBookingsCsv}>
@@ -1023,7 +992,7 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="max-w-2xl mx-auto"
+            className="max-w-3xl mx-auto space-y-5"
           >
             <GlassyPanel
               title={currentUser?.name || 'End-User Account'}
@@ -1087,6 +1056,16 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
                   </button>
                 </div>
               </div>
+            </GlassyPanel>
+
+            <GlassyPanel
+              title="Appearance & Workspace Background"
+              subtitle="Personalize your backdrop with curated campus views, your album, or camera"
+            >
+              <WorkspaceBackgroundCustomizer
+                portalRole="end_user"
+                userKey={currentUser?.email}
+              />
             </GlassyPanel>
           </motion.div>
         )}

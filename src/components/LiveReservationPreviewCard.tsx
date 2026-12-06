@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export const LiveReservationPreviewCard: React.FC = () => {
-  const { allFacilities, setSelectedFacility, setActiveView, setCurrentRole, currentInstitution } = useApp();
+  const { allFacilities, setSelectedFacility, setActiveView, setCurrentRole, currentInstitution, isLoggedIn } = useApp();
 
   const [selectedVenue, setSelectedVenue] = useState('ctu-fac-auditorium');
   const [selectedSlot, setSelectedSlot] = useState('2:00 PM - 5:00 PM');
@@ -29,7 +29,7 @@ export const LiveReservationPreviewCard: React.FC = () => {
   const handleLaunchBooking = () => {
     const facilityToSelect = allFacilities.find((f) => f.id === selectedVenue) || allFacilities[0] || null;
     setSelectedFacility(facilityToSelect);
-    setCurrentRole('student');
+    if (!isLoggedIn) setCurrentRole('student');
     setActiveView('new-booking');
   };
 

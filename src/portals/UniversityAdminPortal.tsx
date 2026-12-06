@@ -11,16 +11,11 @@ import { AdminRecordsView } from '../components/AdminRecordsView';
 import { UtilizationReportsView } from '../components/UtilizationReportsView';
 import { FacilityPersonnelManagementView } from '../components/FacilityPersonnelManagementView';
 import { FacilityHandlerWorkspaceView } from '../components/FacilityHandlerWorkspaceView';
+import { useWorkspaceBackground } from '../lib/workspaceBackground';
 import {
-  FloatingPanelBody,
-  FloatingPanelButton,
-  FloatingPanelCloseButton,
-  FloatingPanelContent,
-  FloatingPanelFooter,
-  FloatingPanelHeader,
-  FloatingPanelRoot,
-  FloatingPanelTrigger,
-} from '../components/ui/floating-panel';
+  BackgroundThemeQuickPopover,
+  WorkspaceBackgroundCustomizer,
+} from '../components/WorkspaceBackgroundCustomizer';
 import {
   ChartTone,
   GlassyBadge,
@@ -52,9 +47,9 @@ import {
   Download,
   Filter,
   Search,
-  Sparkles,
   CalendarCheck2,
   Users,
+  Lock,
 } from 'lucide-react';
 
 type AdminTab =
@@ -79,18 +74,28 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
     submitInstitutionalRegistration,
     logout,
     currentInstitution,
-    institutionFacilities,
+    handledFacilities,
+    lockedFacilities,
     institutionBookings,
     activeView,
     platformSettings,
+    unlockFacilityWithAccessCode,
   } = useApp();
 
   const { recordFormConsent } = useConsent();
+  const { backgroundImageUrl, backgroundScrimOpacity } = useWorkspaceBackground(
+    'university_admin',
+    currentUser?.email || currentInstitution.id
+  );
 
   // Internal dashboard tab
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [bookingSearch, setBookingSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [unlockTargetFacilityId, setUnlockTargetFacilityId] = useState<string | null>(null);
+  const [unlockCodeInput, setUnlockCodeInput] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Synchronize internal tab when external components call setActiveView
   React.useEffect(() => {
@@ -633,7 +638,7 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
     institutionBookings.length > 0 ? (approvedCount / institutionBookings.length) * 100 : 0;
 
   const facilityDemandBars = (() => {
-    const items = institutionFacilities.slice(0, 7).map((fac) => {
+    const items = handledFacilities.slice(0, 7).map((fac) => {
       const bookingsForFac = institutionBookings.filter((b) => b.facilityId === fac.id);
       return {
         label: fac.name.length > 10 ? `${fac.name.slice(0, 9)}…` : fac.name,
@@ -647,10 +652,10 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
     return items;
   })();
 
-  const activeVenuesCount = institutionFacilities.filter((f) => f.status !== 'maintenance').length;
+  const activeVenuesCount = handledFacilities.filter((f) => f.status !== 'maintenance').length;
   const venueActivePct =
-    institutionFacilities.length > 0
-      ? Math.round((activeVenuesCount / institutionFacilities.length) * 100)
+    handledFacilities.length > 0
+      ? Math.round((activeVenuesCount / handledFacilities.length) * 100)
       : 0;
 
   const outcomeSegments: { label: string; value: number; tone: ChartTone }[] =
@@ -702,47 +707,11 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
           Export CSV
         </button>
       )}
-      <FloatingPanelRoot align="right">
-        <FloatingPanelTrigger
-          title="Admin Quick Jump"
-          className="gd-secondary"
-        >
-          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Quick Jump</span>
-        </FloatingPanelTrigger>
-        <FloatingPanelContent className="w-64">
-          <FloatingPanelHeader>Admin Console Views</FloatingPanelHeader>
-          <FloatingPanelBody className="space-y-1 p-2">
-            <FloatingPanelButton onClick={() => setActiveTab('overview')}>
-              <LayoutDashboard className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-              <span>Command Center</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('requests')}>
-              <Clock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-              <span>Clearance Queue ({pendingCount})</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('facilities')}>
-              <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-              <span>Facility Inventory</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('handlers')}>
-              <UserCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-              <span>Facility Personnel</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('records')}>
-              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-              <span>Audit Records</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('reports')}>
-              <BarChart3 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-              <span>Utilization Reports</span>
-            </FloatingPanelButton>
-          </FloatingPanelBody>
-          <FloatingPanelFooter>
-            <FloatingPanelCloseButton label="Close" />
-          </FloatingPanelFooter>
-        </FloatingPanelContent>
-      </FloatingPanelRoot>
+      <BackgroundThemeQuickPopover
+        portalRole="university_admin"
+        userKey={currentUser?.email || currentInstitution.id}
+        onOpenAppearanceSettings={() => setActiveTab('settings')}
+      />
     </div>
   );
 
@@ -750,6 +719,8 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
     <GlassyShell
       workspaceTitle="SmartSpace Admin"
       workspaceSubtitle={`${currentInstitution.shortName} · Campus Console`}
+      backgroundImage={backgroundImageUrl}
+      backgroundScrim={backgroundScrimOpacity}
       navItems={navItems}
       activeId={activeTab}
       onSelect={setActiveTab}
@@ -832,10 +803,14 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
 
             <div className="gd-summary">
               <GlassyMetric
-                title="Campus venues"
+                title="Handled venues"
                 icon={<Building2 />}
-                value={institutionFacilities.length}
-                detail="registered spaces"
+                value={handledFacilities.length}
+                detail={
+                  lockedFacilities.length > 0
+                    ? `${lockedFacilities.length} locked in school`
+                    : 'assigned or unlocked'
+                }
               />
               <GlassyMetric
                 title="Active status"
@@ -865,11 +840,54 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
               </span>
               <div className="gd-capacity-label">
                 <span>
-                  <strong>{activeVenuesCount}</strong> of {institutionFacilities.length} venues active
+                  <strong>{activeVenuesCount}</strong> of {handledFacilities.length} handled venues active
                 </span>
                 <span>{venueActivePct}% operational</span>
               </div>
             </GlassyPanel>
+
+            {lockedFacilities.length > 0 && (
+              <GlassyPanel
+                title="Other school facilities (locked)"
+                subtitle="Enter a venue's access code or request handler permission to manage it"
+              >
+                <div className="space-y-2 text-xs">
+                  {lockedFacilities.slice(0, 4).map((fac) => (
+                    <div
+                      key={fac.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border"
+                      style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
+                    >
+                      <div className="min-w-0">
+                        <strong className="block truncate">{fac.name}</strong>
+                        <small className="block opacity-75 truncate">{fac.building} · {fac.type}</small>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnlockTargetFacilityId(fac.id);
+                          setUnlockCodeInput('');
+                          setUnlockError(null);
+                        }}
+                        className="gd-secondary shrink-0"
+                      >
+                        <KeyRound aria-hidden="true" />
+                        <span>Unlock</span>
+                      </button>
+                    </div>
+                  ))}
+                  {lockedFacilities.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('facilities')}
+                      className="text-[11px] font-bold text-[#0077C8] hover:underline cursor-pointer"
+                    >
+                      View all {lockedFacilities.length} locked facilities in Manage Spaces →
+                    </button>
+                  )}
+                </div>
+              </GlassyPanel>
+            )}
           </div>
 
           <div className="gd-activity space-y-3">
@@ -1024,10 +1042,10 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
                   style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
                 >
                   <span className="text-[10px] font-bold uppercase opacity-70 block">
-                    Total Registered Spaces
+                    Authorized &amp; Unlocked Spaces
                   </span>
                   <p className="text-lg font-extrabold tabular-nums">
-                    {institutionFacilities.length} Facilities
+                    {handledFacilities.length} Facilities
                   </p>
                 </div>
                 <div
@@ -1035,7 +1053,7 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
                   style={{ borderColor: 'var(--gd-line)', background: 'var(--gd-inner)' }}
                 >
                   <span className="text-[10px] font-bold uppercase opacity-70 block">
-                    Total Historical Bookings
+                    Scoped Bookings Visible
                   </span>
                   <p className="text-lg font-extrabold tabular-nums">
                     {institutionBookings.length} Bookings
@@ -1069,8 +1087,113 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
               </div>
             </div>
           </GlassyPanel>
+
+          <GlassyPanel
+            title="Appearance & Workspace Background"
+            subtitle="Personalize your console backdrop using curated campus photos, album images, or camera capture"
+          >
+            <WorkspaceBackgroundCustomizer
+              portalRole="university_admin"
+              userKey={currentUser?.email || currentInstitution.id}
+            />
+          </GlassyPanel>
         </div>
       )}
+
+      {/* Unlock Another School Facility Modal */}
+      {unlockTargetFacilityId && (() => {
+        const targetFac = lockedFacilities.find((f) => f.id === unlockTargetFacilityId);
+        if (!targetFac) return null;
+        return (
+          <div
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setUnlockTargetFacilityId(null);
+            }}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="portal-unlock-fac-title"
+              className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200 text-slate-900"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#0077C8] flex items-center justify-center shrink-0">
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="portal-unlock-fac-title" className="text-sm font-black text-slate-950">
+                    Unlock {targetFac.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {targetFac.building} · {currentInstitution.shortName}
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 leading-relaxed">
+                This facility is managed by another handler at your school. Enter the facility’s access code to unlock review and management permissions.
+              </p>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setUnlockError(null);
+                  setIsUnlocking(true);
+                  const res = await unlockFacilityWithAccessCode(targetFac.id, unlockCodeInput);
+                  setIsUnlocking(false);
+                  if (res.success) {
+                    setUnlockTargetFacilityId(null);
+                    setUnlockCodeInput('');
+                  } else {
+                    setUnlockError(res.error || 'Invalid facility access code.');
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div>
+                  <label htmlFor="portal-unlock-code" className="block text-xs font-bold text-slate-700 mb-1">
+                    Facility Access Code
+                  </label>
+                  <input
+                    id="portal-unlock-code"
+                    type="password"
+                    required
+                    placeholder="Enter access code..."
+                    value={unlockCodeInput}
+                    onChange={(e) => setUnlockCodeInput(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0077C8]"
+                  />
+                </div>
+
+                {unlockError && (
+                  <p role="alert" className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">
+                    {unlockError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setUnlockTargetFacilityId(null)}
+                    className="px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUnlocking || !unlockCodeInput.trim()}
+                    className="px-4 py-2 bg-[#0077C8] hover:bg-[#0060a3] disabled:opacity-50 text-white text-xs font-bold rounded-lg cursor-pointer"
+                  >
+                    {isUnlocking ? 'Verifying...' : 'Verify & Unlock'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </GlassyShell>
   );
 };

@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -17,9 +18,9 @@ import { ArrowLeft } from 'lucide-react';
 
 const FLOATING_SPRING = {
   type: 'spring' as const,
-  bounce: 0.14,
+  bounce: 0.12,
   stiffness: 420,
-  damping: 30,
+  damping: 32,
   mass: 0.85,
 };
 
@@ -183,7 +184,6 @@ export function FloatingPanelTrigger({
     isOpen,
     openFloatingPanel,
     closeFloatingPanel,
-    uniqueId,
     triggerId,
     panelId,
     setTitle,
@@ -205,9 +205,7 @@ export function FloatingPanelTrigger({
       ref={triggerRef}
       id={triggerId}
       type="button"
-      layoutId={prefersReducedMotion ? undefined : `floating-panel-trigger-${uniqueId}`}
-      whileHover={prefersReducedMotion ? undefined : { y: -1 }}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
       onClick={handleClick}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
@@ -215,12 +213,7 @@ export function FloatingPanelTrigger({
       aria-label={ariaLabel || title}
       className={`cursor-pointer ${className}`}
     >
-      <motion.span
-        layoutId={prefersReducedMotion ? undefined : `floating-panel-label-${uniqueId}`}
-        className="inline-flex items-center gap-2"
-      >
-        {children}
-      </motion.span>
+      <span className="inline-flex items-center gap-2">{children}</span>
     </motion.button>
   );
 }
@@ -236,9 +229,70 @@ export function FloatingPanelContent({
   className = '',
   ariaLabel,
 }: FloatingPanelContentProps) {
-  const { isOpen, uniqueId, panelId, labelId, title, align, direction } =
+  const { isOpen, panelId, labelId, title, align, direction, triggerRef } =
     useFloatingPanel();
   const prefersReducedMotion = useReducedMotion();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [resolvedDirection, setResolvedDirection] = useState<'bottom' | 'top'>(direction);
+  const [shiftX, setShiftX] = useState(0);
+
+  const recomputeBounds = useCallback(() => {
+    const panelEl = panelRef.current;
+    const triggerEl = triggerRef.current;
+    if (!panelEl || !triggerEl) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const panelRect = panelEl.getBoundingClientRect();
+    const edgePadding = 12;
+
+    // Flip vertically if preferred side lacks room and opposite side has more room
+    const spaceAbove = triggerRect.top - edgePadding;
+    const spaceBelow = vh - triggerRect.bottom - edgePadding;
+    let nextDir = direction;
+    if (direction === 'top' && spaceAbove < panelRect.height + 10 && spaceBelow > spaceAbove) {
+      nextDir = 'bottom';
+    } else if (
+      direction === 'bottom' &&
+      spaceBelow < panelRect.height + 10 &&
+      spaceAbove > spaceBelow
+    ) {
+      nextDir = 'top';
+    }
+    setResolvedDirection(nextDir);
+
+    // Compute horizontal shift relative to natural alignment so panel stays inside viewport
+    let idealLeft = triggerRect.left;
+    if (align === 'right') {
+      idealLeft = triggerRect.right - panelRect.width;
+    } else if (align === 'center') {
+      idealLeft = triggerRect.left + triggerRect.width / 2 - panelRect.width / 2;
+    }
+
+    let deltaX = 0;
+    if (idealLeft < edgePadding) {
+      deltaX = edgePadding - idealLeft;
+    } else if (idealLeft + panelRect.width > vw - edgePadding) {
+      deltaX = vw - edgePadding - (idealLeft + panelRect.width);
+    }
+    setShiftX(Math.round(deltaX));
+  }, [align, direction, triggerRef]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setResolvedDirection(direction);
+      setShiftX(0);
+      return;
+    }
+    recomputeBounds();
+    window.addEventListener('resize', recomputeBounds);
+    window.addEventListener('scroll', recomputeBounds, { passive: true });
+    return () => {
+      window.removeEventListener('resize', recomputeBounds);
+      window.removeEventListener('scroll', recomputeBounds);
+    };
+  }, [isOpen, direction, recomputeBounds]);
 
   const alignClasses =
     align === 'right'
@@ -248,10 +302,10 @@ export function FloatingPanelContent({
       : 'left-0';
 
   const directionClasses =
-    direction === 'top' ? 'bottom-[calc(100%+10px)]' : 'top-[calc(100%+10px)]';
+    resolvedDirection === 'top' ? 'bottom-[calc(100%+10px)]' : 'top-[calc(100%+10px)]';
 
   const originStyle =
-    direction === 'top'
+    resolvedDirection === 'top'
       ? align === 'right'
         ? 'bottom right'
         : align === 'center'
@@ -267,37 +321,40 @@ export function FloatingPanelContent({
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          ref={panelRef}
           id={panelId}
           role="dialog"
           aria-modal="false"
           aria-labelledby={title ? labelId : undefined}
           aria-label={!title ? ariaLabel || 'Floating action panel' : ariaLabel}
-          layoutId={prefersReducedMotion ? undefined : `floating-panel-${uniqueId}`}
           initial={
             prefersReducedMotion
-              ? { opacity: 0 }
+              ? { opacity: 0, x: shiftX }
               : {
                   opacity: 0,
-                  scale: 0.92,
-                  y: direction === 'top' ? 10 : -10,
+                  scale: 0.96,
+                  y: resolvedDirection === 'top' ? 8 : -8,
+                  x: shiftX,
                 }
           }
           animate={
             prefersReducedMotion
-              ? { opacity: 1 }
+              ? { opacity: 1, x: shiftX }
               : {
                   opacity: 1,
                   scale: 1,
                   y: 0,
+                  x: shiftX,
                 }
           }
           exit={
             prefersReducedMotion
-              ? { opacity: 0 }
+              ? { opacity: 0, x: shiftX }
               : {
                   opacity: 0,
-                  scale: 0.94,
-                  y: direction === 'top' ? 8 : -8,
+                  scale: 0.97,
+                  y: resolvedDirection === 'top' ? 6 : -6,
+                  x: shiftX,
                 }
           }
           transition={
@@ -306,7 +363,7 @@ export function FloatingPanelContent({
               : FLOATING_SPRING
           }
           style={{ transformOrigin: originStyle }}
-          className={`absolute ${directionClasses} ${alignClasses} z-50 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_24px_60px_rgba(11,21,40,0.22)] outline-none ${className}`}
+          className={`absolute ${directionClasses} ${alignClasses} z-[55] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-[0_18px_48px_rgba(11,21,40,0.18)] outline-none ${className}`}
         >
           {title && (
             <span id={labelId} className="sr-only">
@@ -361,7 +418,7 @@ export function FloatingPanelHeader({
   return (
     <div
       id={!title ? labelId : undefined}
-      className={`border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 text-xs font-bold text-slate-900 ${className}`}
+      className={`border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-900 ${className}`}
     >
       {children}
     </div>
@@ -391,7 +448,7 @@ export function FloatingPanelFooter({
 }: FloatingPanelFooterProps) {
   return (
     <div
-      className={`flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 ${className}`}
+      className={`flex items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5 ${className}`}
     >
       {children}
     </div>
@@ -409,17 +466,13 @@ export function FloatingPanelLabel({
   htmlFor,
   className = '',
 }: FloatingPanelLabelProps) {
-  const { uniqueId } = useFloatingPanel();
-  const prefersReducedMotion = useReducedMotion();
-
   return (
-    <motion.label
-      layoutId={prefersReducedMotion ? undefined : `floating-panel-label-text-${uniqueId}`}
+    <label
       htmlFor={htmlFor}
-      className={`mb-2 block text-xs font-bold text-slate-800 ${className}`}
+      className={`mb-1.5 block text-xs font-semibold text-slate-800 ${className}`}
     >
       {children}
-    </motion.label>
+    </label>
   );
 }
 
@@ -445,7 +498,7 @@ export function FloatingPanelTextarea({
       required={required}
       onChange={(e) => setNote(e.target.value)}
       placeholder={placeholder}
-      className={`w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0077C8] focus:bg-white focus:outline-none ${className}`}
+      className={`w-full resize-none rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0077C8] focus:outline-none ${className}`}
     />
   );
 }
@@ -466,7 +519,7 @@ export function FloatingPanelCloseButton({
       type="button"
       onClick={() => closeFloatingPanel(true)}
       aria-label={label}
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer ${className}`}
+      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer ${className}`}
     >
       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{label}</span>
@@ -486,7 +539,7 @@ export function FloatingPanelSubmitButton({
   return (
     <button
       type="submit"
-      className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg bg-[#0077C8] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#0060a3] cursor-pointer ${className}`}
+      className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg bg-[#0077C8] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#0060a3] cursor-pointer ${className}`}
     >
       {children}
     </button>
@@ -514,7 +567,7 @@ export function FloatingPanelButton({
   return (
     <motion.button
       type="button"
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
       onClick={() => {
         onClick?.();
         if (closeOnClick) {
@@ -522,7 +575,7 @@ export function FloatingPanelButton({
         }
       }}
       aria-label={ariaLabel}
-      className={`flex w-full min-h-[38px] items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 cursor-pointer ${className}`}
+      className={`flex w-full min-h-[36px] items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 cursor-pointer ${className}`}
     >
       {children}
     </motion.button>

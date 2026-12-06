@@ -165,11 +165,17 @@ export function canViewReservationDetails(
   booking: BookingRequest,
   role: CalendarRole,
   currentUser: CalendarUser | null,
-  institutionId: string
+  institutionId: string,
+  authorizedFacilityIds?: string[]
 ): boolean {
   if (role === 'super-admin') return true;
   if (role === 'admin') {
-    return booking.institutionId === institutionId || booking.requesterInstitutionId === institutionId;
+    const matchesFacilityAuthority =
+      !authorizedFacilityIds || authorizedFacilityIds.includes(booking.facilityId);
+    return (
+      matchesFacilityAuthority &&
+      (booking.institutionId === institutionId || booking.requesterInstitutionId === institutionId)
+    );
   }
   return isOwnBooking(booking, currentUser);
 }

@@ -25,16 +25,15 @@ import {
   Building,
   Building2,
   ShieldAlert,
+  ShieldCheck,
   LayoutGrid,
-  Presentation,
-  Monitor,
-  Briefcase,
-  Theater,
-  Sparkles,
-  Tv,
+  Globe,
+  Lock,
+  Check,
   X,
 } from 'lucide-react';
 import { formatOperatingHours } from '../utils/timeFormat';
+import { ALL_FACILITY_CATEGORIES, getFacilityTypeIcon } from '../utils/facilityIcons';
 
 interface FacilityDirectoryProps {
   onRequestBookingWithSlot?: (
@@ -64,15 +63,11 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
   const [detailModalFacility, setDetailModalFacility] = useState<Facility | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  const facilityCategories: { id: 'All' | FacilityType; label: string; icon: React.ReactNode }[] = [
-    { id: 'All', label: 'All Spaces', icon: <LayoutGrid className="w-4 h-4" /> },
-    { id: 'Lecture Room', label: 'Lecture Rooms', icon: <Presentation className="w-4 h-4" /> },
-    { id: 'Computer Laboratory', label: 'Computer Labs', icon: <Monitor className="w-4 h-4" /> },
-    { id: 'Conference Room', label: 'Conference', icon: <Briefcase className="w-4 h-4" /> },
-    { id: 'University Auditorium', label: 'Auditoriums', icon: <Theater className="w-4 h-4" /> },
-    { id: 'Student Activity Room', label: 'Activity Halls', icon: <Sparkles className="w-4 h-4" /> },
-    { id: 'Multimedia Presentation Hall', label: 'Multimedia', icon: <Tv className="w-4 h-4" /> },
-  ];
+  const facilityCategories: { id: 'All' | FacilityType; label: string; icon: React.ReactNode }[] =
+    ALL_FACILITY_CATEGORIES.map((cat) => ({
+      ...cat,
+      icon: getFacilityTypeIcon(cat.id, 'w-4 h-4'),
+    }));
 
   // Base facilities filtered by selected university
   const universityFacilities = useMemo(() => {
@@ -354,7 +349,7 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
           </button>
         </div>
 
-        {/* Participating Campus Selector Strip (Hairline 1px Matrix, Zero Pill Clutter) */}
+        {/* Participating Campus Selector Panel */}
         <AnimatePresence initial={false}>
         {showUniversityShowcase && (
           <motion.div
@@ -363,55 +358,121 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 bg-slate-200 gap-px rounded-xl overflow-hidden border border-slate-200"
+            className="rounded-2xl border border-slate-200 bg-white/95 shadow-xs overflow-hidden"
           >
-            {allInstitutions.map((inst) => {
-              const facCount = allFacilities.filter((f) => f.institutionId === inst.id).length;
-              const isSelected = selectedUniversity === inst.id;
-              const isHome = inst.id === currentInstitution.id;
-              const policyText =
-                inst.bookingPolicy === 'internal_only'
-                  ? 'Internal Only'
-                  : inst.bookingPolicy === 'approval_required'
-                  ? 'Approval Required'
-                  : 'External Allowed';
+            <div className="px-4 py-3 bg-slate-50/90 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs">
+                <Building2 className="w-4 h-4 text-[#005A9C]" aria-hidden="true" />
+                <span className="font-bold text-slate-900">Filter by University Campus</span>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="text-slate-600 tabular-nums">
+                  {selectedUniversity === 'all'
+                    ? `Showing all ${allInstitutions.length} participating campuses`
+                    : `Filtered to ${allInstitutions.find((i) => i.id === selectedUniversity)?.shortName || 'selected campus'}`}
+                </span>
+              </div>
 
-              return (
-                <button
-                  key={inst.id}
-                  type="button"
-                  onClick={() => setSelectedUniversity(isSelected ? 'all' : inst.id)}
-                  className={`p-3.5 text-left transition-colors cursor-pointer flex flex-col justify-between space-y-2 ${
-                    isSelected
-                      ? 'bg-blue-50/90'
-                      : 'bg-white hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-bold truncate ${isSelected ? 'text-[#005A9C]' : 'text-slate-900'}`}>
-                        {inst.shortName}
-                      </span>
-                      {isHome && (
-                        <span className="text-[10px] font-semibold text-[#005A9C] shrink-0">
-                          Home Campus
-                        </span>
-                      )}
+              <button
+                type="button"
+                onClick={() => setSelectedUniversity('all')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  selectedUniversity === 'all'
+                    ? 'bg-[#0077C8] text-white'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                All Campuses ({allFacilities.length})
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+              {allInstitutions.map((inst) => {
+                const facCount = allFacilities.filter((f) => f.institutionId === inst.id).length;
+                const isSelected = selectedUniversity === inst.id;
+                const isHome = inst.id === currentInstitution.id;
+                const policyMeta =
+                  inst.bookingPolicy === 'internal_only'
+                    ? {
+                        label: 'Internal Only',
+                        icon: <Lock className="w-3 h-3 text-amber-600 shrink-0" aria-hidden="true" />,
+                      }
+                    : inst.bookingPolicy === 'approval_required'
+                    ? {
+                        label: 'Approval Req.',
+                        icon: <ShieldCheck className="w-3 h-3 text-[#0077C8] shrink-0" aria-hidden="true" />,
+                      }
+                    : {
+                        label: 'External Open',
+                        icon: <Globe className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />,
+                      };
+
+                return (
+                  <button
+                    key={inst.id}
+                    type="button"
+                    onClick={() => setSelectedUniversity(isSelected ? 'all' : inst.id)}
+                    aria-pressed={isSelected}
+                    className={`p-3.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-blue-50/90 ring-1 ring-inset ring-[#0077C8]/30'
+                        : 'bg-white hover:bg-slate-50/90'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-lg text-[10px] font-extrabold tracking-tight flex items-center justify-center shrink-0 border ${
+                              isSelected
+                                ? 'bg-[#0077C8] text-white border-[#0077C8]'
+                                : isHome
+                                ? 'bg-blue-50 text-[#005A9C] border-blue-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {inst.shortName.slice(0, 3)}
+                          </span>
+                          <span className={`text-xs font-bold truncate ${isSelected ? 'text-[#005A9C]' : 'text-slate-900'}`}>
+                            {inst.shortName}
+                          </span>
+                        </div>
+
+                        {isSelected ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#005A9C] shrink-0">
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            Active
+                          </span>
+                        ) : isHome ? (
+                          <span className="text-[10px] font-semibold text-[#005A9C] shrink-0">
+                            Home
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-semibold text-slate-800 line-clamp-1">
+                          {inst.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                          <MapPin className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{inst.campus}, {inst.city}</span>
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-600 truncate">{inst.name}</p>
-                  </div>
 
-                  <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-100">
-                    <span className="text-slate-600 tabular-nums">
-                      {facCount} spaces · {policyText}
-                    </span>
-                    <span className={`font-semibold ${isSelected ? 'text-[#005A9C]' : 'text-slate-600'}`}>
-                      {isSelected ? 'Active' : 'Filter'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="flex items-center justify-between gap-2 text-[11px] pt-2 border-t border-slate-100">
+                      <span className="font-semibold text-slate-700 tabular-nums shrink-0">
+                        {facCount} {facCount === 1 ? 'space' : 'spaces'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-slate-600 truncate">
+                        {policyMeta.icon}
+                        <span className="truncate">{policyMeta.label}</span>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </motion.div>
         )}
         </AnimatePresence>
@@ -466,10 +527,11 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
                 <div className="p-5 space-y-3.5">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-semibold text-[#0077C8]">
-                        {facility.type}
+                      <span className="font-semibold text-[#0077C8] inline-flex items-center gap-1.5 min-w-0">
+                        {getFacilityTypeIcon(facility.type, 'w-3.5 h-3.5 shrink-0')}
+                        <span className="truncate">{facility.type}</span>
                       </span>
-                      <span className="text-slate-500 truncate">
+                      <span className="text-slate-500 truncate shrink-0">
                         {hostInst.shortName} · {policyLabel}
                       </span>
                     </div>
@@ -561,6 +623,7 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
       {/* Facility Detail Modal */}
       <FacilityDetailModal
         facility={detailModalFacility}
+        initialTab="availability"
         onClose={() => setDetailModalFacility(null)}
         onBookNow={handleBookNow}
       />

@@ -39,6 +39,7 @@ interface CalendarEventCardProps {
   viewerRole: CalendarRole;
   currentUser: CalendarUser | null;
   activeInstitutionId: string;
+  authorizedFacilityIds?: string[];
   mode: EventRenderMode;
   compact?: boolean;
   showInstitutionBadge?: boolean;
@@ -73,6 +74,7 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
   viewerRole: role,
   currentUser,
   activeInstitutionId,
+  authorizedFacilityIds,
   mode,
   compact = false,
   showInstitutionBadge = false,
@@ -107,8 +109,17 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
   const closeTimerRef = useRef<number | null>(null);
 
   const isOpen = isPinned || isHovered;
-  const canSeeDetails = canViewReservationDetails(booking, role, currentUser, activeInstitutionId);
+  const canSeeDetails = canViewReservationDetails(
+    booking,
+    role,
+    currentUser,
+    activeInstitutionId,
+    authorizedFacilityIds
+  );
   const isMine = isOwnBooking(booking, currentUser);
+  const hasAdminAuthority =
+    role === 'admin' &&
+    (!authorizedFacilityIds || authorizedFacilityIds.includes(booking.facilityId));
   const displayTitle = getBookingDisplayTitle(booking, canSeeDetails);
   const statusVisual = STATUS_VISUALS[booking.status];
   const facilityLabel = facility?.name || booking.facilityName;
@@ -116,11 +127,11 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
 
   const canCancel =
     Boolean(onRequestCancel) &&
-    ((role === 'end-user' && isMine && booking.status === 'pending') || role === 'admin');
-  const canAdminDecide = role === 'admin' && booking.status === 'pending';
+    ((role === 'end-user' && isMine && booking.status === 'pending') || hasAdminAuthority);
+  const canAdminDecide = hasAdminAuthority && booking.status === 'pending';
   const canMoveBooking =
     Boolean(canUpdate && onRequestMove) &&
-    (role === 'admin' || (role === 'end-user' && isMine && booking.status === 'pending'));
+    (hasAdminAuthority || (role === 'end-user' && isMine && booking.status === 'pending'));
   const canDownloadIcs = booking.status === 'approved' && canSeeDetails;
 
   const clearTimers = () => {

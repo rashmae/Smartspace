@@ -5,25 +5,15 @@ import { auth } from '../lib/firebase';
 import { BUSINESS_CONFIG } from '../config/business';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
 import { SuperAdminView, SuperAdminSectionId } from '../components/SuperAdminView';
+import { useWorkspaceBackground } from '../lib/workspaceBackground';
+import { BackgroundThemeQuickPopover } from '../components/WorkspaceBackgroundCustomizer';
 import {
-  FloatingPanelBody,
-  FloatingPanelButton,
-  FloatingPanelCloseButton,
-  FloatingPanelContent,
-  FloatingPanelFooter,
-  FloatingPanelHeader,
-  FloatingPanelRoot,
-  FloatingPanelTrigger,
-} from '../components/ui/floating-panel';
-import {
-  ChartTone,
   GlassyBadge,
   GlassyCounter,
   GlassyMetric,
   GlassyNavItem,
   GlassyNotificationItem,
   GlassyPanel,
-  GlassyRingChart,
   GlassyShell,
   GlassyStackChart,
   saveGlassyCsv,
@@ -48,7 +38,6 @@ import {
   Download,
   Search,
   Filter,
-  Sparkles,
   PlusCircle,
 } from 'lucide-react';
 
@@ -80,6 +69,11 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
   const [enrollSignal, setEnrollSignal] = useState(0);
   const [networkSearch, setNetworkSearch] = useState('');
   const [networkStatusFilter, setNetworkStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+
+  const { backgroundImageUrl, backgroundScrimOpacity } = useWorkspaceBackground(
+    'super_admin',
+    currentUser?.email
+  );
 
   const isLoginPage = currentPath === '/superadmin/login';
 
@@ -155,19 +149,18 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
         <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10">
           <div className="w-full max-w-4xl bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
             {/* Left Panel */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800">
+            <div className="lg:col-span-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-7 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 border-b lg:border-b-0 lg:border-r border-slate-800">
               <div className="space-y-6">
-                <div className="flex items-center gap-4">
-                  <SmartSpaceLogo variant="mark-only" size={64} theme="dark" prominent={true} />
-                  <SmartSpaceLogo size={32} showTagline={true} theme="dark" />
+                <div className="pb-4 border-b border-slate-800/70">
+                  <SmartSpaceLogo size={40} showTagline={true} theme="dark" />
                 </div>
 
-                <div className="space-y-3 pt-4">
+                <div className="space-y-2.5">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-[10px] font-bold uppercase tracking-wider">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Governance Console</span>
                   </div>
-                  <p className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  <p className="text-xl sm:text-2xl font-black text-white tracking-tight pt-0.5">
                     Platform Super Admin
                   </p>
                   <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -175,20 +168,20 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
                   </p>
                 </div>
 
-                <ul className="space-y-2.5 text-xs text-slate-300 pt-2">
-                  <li className="flex items-center gap-2">
+                <ul className="space-y-3 text-xs text-slate-300 pt-1">
+                  <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                     <span>Firebase Auth &amp; Firestore rules enforcement</span>
                   </li>
-                  <li className="flex items-center gap-2">
+                  <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                     <span>Cross-campus conflict engine management</span>
                   </li>
-                  <li className="flex items-center gap-2">
+                  <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                     <span>Institution registration verification</span>
                   </li>
-                  <li className="flex items-center gap-2">
+                  <li className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
                     <span>Session-scoped administrative audit trail</span>
                   </li>
@@ -197,8 +190,8 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
 
               <div className="pt-6 border-t border-slate-800/80 text-[11px] text-slate-300 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                  Firebase Auth Active
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  Firebase Auth Protected
                 </span>
                 <span className="font-mono text-slate-300">HTTPS / TLS</span>
               </div>
@@ -271,18 +264,18 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
   const navItems: GlassyNavItem<SuperAdminTab>[] = [
     {
       id: 'overview',
-      label: 'Platform Overview',
+      label: 'Overview',
       shortLabel: 'Home',
-      description: 'Multi-university network capacity, cross-campus permit velocity, and governance queue health.',
-      prompt: 'Inspect cross-campus network status.',
+      description: 'Network booking totals, campus breakdown, and pending actions.',
+      prompt: 'Check network overview.',
       icon: LayoutDashboard,
     },
     {
       id: 'institutions',
       label: 'Universities',
-      shortLabel: 'Campus',
-      description: `Manage ${allInstitutions.length} participating campuses, policies, and assigned physical plant leads.`,
-      prompt: 'Manage enrolled universities and policies.',
+      shortLabel: 'Schools',
+      description: `Manage ${allInstitutions.length} participating schools, external policies, and campus admins.`,
+      prompt: 'Manage participating universities.',
       icon: Building2,
       badge: allInstitutions.length,
     },
@@ -290,58 +283,42 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
       id: 'calendar',
       label: 'Network Calendar',
       shortLabel: 'Calendar',
-      description: 'Read-only cross-campus schedule overview with campus, facility, venue type, and status filters.',
-      prompt: 'Inspect cross-campus reservation calendar.',
+      description: 'View facility schedules across all participating schools.',
+      prompt: 'View cross-campus calendar.',
       icon: CalendarCheck2,
     },
     {
-      id: 'pending-registrations',
-      label: 'Registration Queue',
-      shortLabel: 'Verify',
-      description: 'Approve or decline onboarding applications from prospective higher education institutions.',
-      prompt: 'Review institutional onboarding requests.',
+      id: 'onboarding',
+      label: 'Onboarding & Demos',
+      shortLabel: 'Intake',
+      description: 'Approve new school applications and follow up on pilot demo requests.',
+      prompt: 'Review applications and demos.',
       icon: ShieldAlert,
       badge: pendingInstRegs.length > 0 ? pendingInstRegs.length : undefined,
     },
     {
-      id: 'login-security',
-      label: 'Login & Security',
-      shortLabel: 'Security',
-      description: 'Audit portal authentication attempts, Firestore rule state, and active session revocations.',
-      prompt: 'Audit real-time login security activity.',
-      icon: Lock,
-    },
-    {
-      id: 'user-management',
-      label: 'User Governance',
+      id: 'users-security',
+      label: 'Users & Security',
       shortLabel: 'Users',
-      description: 'Filter accounts across participating campuses, adjust roles, and enforce account status.',
-      prompt: 'Manage campus user roles and accounts.',
+      description: 'Manage user accounts, adjust roles, and review recent login activity.',
+      prompt: 'Manage user accounts and security.',
       icon: Users,
     },
     {
       id: 'ai-automation',
-      label: 'AI Automation',
-      shortLabel: 'AI Ops',
-      description: 'Inspect AI concierge jobs, automated conflict dispatches, and email delivery records.',
-      prompt: 'Review automated AI dispatch queue.',
+      label: 'Automation & Email',
+      shortLabel: 'Tasks',
+      description: 'Review queued tasks, automated summaries, and alert delivery history.',
+      prompt: 'Check automation tasks and alerts.',
       icon: Bot,
       badge: pendingAiReviews.length > 0 ? pendingAiReviews.length : undefined,
     },
     {
-      id: 'demo-inquiries',
-      label: 'Demo Inquiries',
-      shortLabel: 'Demos',
-      description: 'Review institutional pilot demo requests and automated onboarding dispatch.',
-      prompt: 'Inspect campus demo inquiries.',
-      icon: Mail,
-    },
-    {
       id: 'platform-settings',
-      label: 'Platform Settings',
-      shortLabel: 'Config',
-      description: 'Global announcements, cross-university discovery policies, and booking horizon defaults.',
-      prompt: 'Configure global platform parameters.',
+      label: 'Rules & Settings',
+      shortLabel: 'Settings',
+      description: 'Customize booking rules, platform banner, and your workspace background.',
+      prompt: 'Customize platform rules and appearance.',
       icon: Sliders,
     },
   ];
@@ -349,16 +326,16 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
   const notifications: GlassyNotificationItem[] = [
     ...pendingInstRegs.map((reg) => ({
       id: `reg-${reg.id}`,
-      title: `Onboarding: ${reg.institutionName}`,
+      title: `Application: ${reg.institutionName}`,
       description: `${reg.institutionType} · ${reg.officialEmail}`,
-      meta: 'Pending institutional verification',
-      onSelect: () => setActiveTab('pending-registrations'),
+      meta: 'Needs approval',
+      onSelect: () => setActiveTab('onboarding'),
     })),
     ...pendingAiReviews.map((job) => ({
       id: `ai-${job.id}`,
-      title: `AI Review: ${job.title || 'Automation Job'}`,
-      description: job.aiSummary || 'Automated dispatch requires human approval before sending.',
-      meta: 'Awaiting operator sign-off',
+      title: `Task Review: ${job.title || 'Automation Job'}`,
+      description: job.aiSummary || 'Waiting for Super Admin confirmation.',
+      meta: 'Needs sign-off',
       onSelect: () => setActiveTab('ai-automation'),
     })),
   ];
@@ -376,18 +353,6 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
       return [{ label: 'Network', lower: 0, upper: 0 }];
     }
     return items;
-  })();
-
-  const planSegments: { label: string; value: number; tone: ChartTone }[] = (() => {
-    const publicCount = allInstitutions.filter((i) => i.type === 'Public').length;
-    const privateCount = allInstitutions.filter((i) => i.type === 'Private').length;
-    if (publicCount + privateCount === 0) {
-      return [{ label: 'Campuses', value: 1, tone: 'teal' }];
-    }
-    return [
-      { label: 'Public', value: publicCount, tone: 'teal' },
-      { label: 'Private', value: privateCount, tone: 'ink' },
-    ];
   })();
 
   const filteredNetworkBookings = allBookings.filter((b) => {
@@ -441,44 +406,11 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
         <PlusCircle aria-hidden="true" />
         Enroll University
       </button>
-      <FloatingPanelRoot align="right">
-        <FloatingPanelTrigger title="Platform Quick Jump" className="gd-secondary">
-          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Quick Jump</span>
-        </FloatingPanelTrigger>
-        <FloatingPanelContent className="w-64">
-          <FloatingPanelHeader>Governance Modules</FloatingPanelHeader>
-          <FloatingPanelBody className="space-y-1 p-2">
-            <FloatingPanelButton onClick={() => setActiveTab('overview')}>
-              <LayoutDashboard className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-              <span>Platform Overview</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('institutions')}>
-              <Building2 className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-              <span>Universities ({allInstitutions.length})</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('calendar')}>
-              <CalendarCheck2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-              <span>Network Calendar</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('pending-registrations')}>
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
-              <span>Onboarding Queue ({pendingInstRegs.length})</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('login-security')}>
-              <Lock className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-              <span>Login &amp; Security</span>
-            </FloatingPanelButton>
-            <FloatingPanelButton onClick={() => setActiveTab('ai-automation')}>
-              <Bot className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-              <span>AI Automation ({aiAutomationJobs.length})</span>
-            </FloatingPanelButton>
-          </FloatingPanelBody>
-          <FloatingPanelFooter>
-            <FloatingPanelCloseButton label="Close" />
-          </FloatingPanelFooter>
-        </FloatingPanelContent>
-      </FloatingPanelRoot>
+      <BackgroundThemeQuickPopover
+        portalRole="super_admin"
+        userKey={currentUser?.email}
+        onOpenAppearanceSettings={() => setActiveTab('platform-settings')}
+      />
     </div>
   );
 
@@ -487,6 +419,8 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
       initialTheme="dark"
       workspaceTitle="SmartSpace Governance"
       workspaceSubtitle={`Multi-University Network · ${allInstitutions.length} Workspaces`}
+      backgroundImage={backgroundImageUrl}
+      backgroundScrim={backgroundScrimOpacity}
       navItems={navItems}
       activeId={activeTab}
       onSelect={setActiveTab}
@@ -545,9 +479,9 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
                 <button
                   type="button"
                   className="gd-secondary"
-                  onClick={() => setActiveTab('login-security')}
+                  onClick={() => setActiveTab('platform-settings')}
                 >
-                  Security log
+                  Booking rules
                 </button>
               </div>
 
@@ -595,24 +529,24 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
               />
             </div>
 
-            <GlassyPanel title="Governance review queues" className="gd-approvals">
+            <GlassyPanel title="Pending Reviews" className="gd-approvals">
               <div className="gd-approval-content">
                 <span className="gd-list-icon">
                   <ShieldAlert aria-hidden="true" />
                 </span>
                 <div>
                   <strong>
-                    {pendingInstRegs.length + pendingAiReviews.length} pending operator action(s)
+                    {pendingInstRegs.length + pendingAiReviews.length} item(s) waiting for review
                   </strong>
                   <small>
-                    {pendingInstRegs.length} university onboarding · {pendingAiReviews.length} AI dispatch reviews
+                    {pendingInstRegs.length} school applications · {pendingAiReviews.length} task approvals
                   </small>
                 </div>
                 <button
                   type="button"
                   className="gd-primary shrink-0"
                   onClick={() =>
-                    setActiveTab(pendingInstRegs.length > 0 ? 'pending-registrations' : 'ai-automation')
+                    setActiveTab(pendingInstRegs.length > 0 ? 'onboarding' : 'ai-automation')
                   }
                 >
                   Review
@@ -623,37 +557,18 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
           </div>
 
           <div className="gd-activity space-y-3">
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
-              <div className="xl:col-span-7">
-                <GlassyPanel
-                  title="Reservations by university workspace"
-                  subtitle="Approved vs pending bookings per enrolled campus"
-                  className="gd-command-chart h-full"
-                >
-                  <GlassyStackChart
-                    title="Cross-campus booking activity"
-                    labels={['Approved', 'Pending']}
-                    tones={['teal', 'ochre']}
-                    items={campusBars}
-                  />
-                </GlassyPanel>
-              </div>
-
-              <div className="xl:col-span-5">
-                <GlassyPanel
-                  title="Institution mix"
-                  subtitle={`${allInstitutions.length} enrolled universities`}
-                  className="h-full"
-                >
-                  <GlassyRingChart
-                    totalValue={allInstitutions.length}
-                    totalLabel="Campuses"
-                    segments={planSegments}
-                    ariaLabel="Distribution of public and private institutions"
-                  />
-                </GlassyPanel>
-              </div>
-            </div>
+            <GlassyPanel
+              title="Bookings by university"
+              subtitle="Approved and pending bookings for each participating campus"
+              className="gd-command-chart"
+            >
+              <GlassyStackChart
+                title="Cross-campus booking activity"
+                labels={['Approved', 'Pending']}
+                tones={['teal', 'ochre']}
+                items={campusBars}
+              />
+            </GlassyPanel>
 
             <GlassyPanel
               title="Cross-campus reservation activity"

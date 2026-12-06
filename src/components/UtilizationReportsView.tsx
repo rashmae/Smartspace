@@ -25,7 +25,7 @@ import {
 } from './ui/glassy-dashboard';
 
 export const UtilizationReportsView: React.FC = () => {
-  const { institutionBookings, institutionFacilities, currentInstitution } = useApp();
+  const { institutionBookings, handledFacilities, lockedFacilities, currentInstitution } = useApp();
   const [facilityFilter, setFacilityFilter] = useState('');
 
   // Dynamic calculations from actual records
@@ -38,7 +38,7 @@ export const UtilizationReportsView: React.FC = () => {
 
   // Breakdown by facility
   const facilityStats = useMemo(() => {
-    return institutionFacilities
+    return handledFacilities
       .map((fac) => {
         const bookingsForFac = institutionBookings.filter((b) => b.facilityId === fac.id);
         const approved = bookingsForFac.filter((b) => b.status === 'approved').length;
@@ -59,7 +59,7 @@ export const UtilizationReportsView: React.FC = () => {
         };
       })
       .sort((a, b) => b.totalRequests - a.totalRequests);
-  }, [institutionFacilities, institutionBookings]);
+  }, [handledFacilities, institutionBookings]);
 
   // Breakdown by date (upcoming activity)
   const dateStats = useMemo(() => {
@@ -81,7 +81,7 @@ export const UtilizationReportsView: React.FC = () => {
   // Venue type distribution for ring chart
   const typeDistribution = useMemo(() => {
     const typeCounts = new Map<string, number>();
-    for (const fac of institutionFacilities) {
+    for (const fac of handledFacilities) {
       typeCounts.set(fac.type, (typeCounts.get(fac.type) || 0) + 1);
     }
     const tones: ChartTone[] = ['teal', 'ink', 'coral', 'ochre'];
@@ -97,7 +97,7 @@ export const UtilizationReportsView: React.FC = () => {
       return [{ label: 'Venues', value: 1, tone: 'ink' as ChartTone }];
     }
     return entries;
-  }, [institutionFacilities]);
+  }, [handledFacilities]);
 
   const topFacilityBars = useMemo(() => {
     const slice = facilityStats.slice(0, 7);
@@ -226,11 +226,11 @@ export const UtilizationReportsView: React.FC = () => {
         </GlassyPanel>
 
         <GlassyPanel
-          title="Campus venue inventory mix"
-          subtitle={`${institutionFacilities.length} spaces registered`}
+          title="Handled venue inventory mix"
+          subtitle={`${handledFacilities.length} handled${lockedFacilities.length > 0 ? ` · ${lockedFacilities.length} locked` : ''}`}
         >
           <GlassyRingChart
-            totalValue={institutionFacilities.length}
+            totalValue={handledFacilities.length}
             totalLabel="Spaces"
             segments={typeDistribution}
             ariaLabel="Facility distribution by venue type"

@@ -11,37 +11,93 @@ import {
 import {
   getFirestore,
   initializeFirestore,
+  enableNetwork,
   doc,
   getDocFromServer,
   type Firestore,
+  type FirestoreSettings,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+
+type FirestoreSettingsWithTransport = FirestoreSettings & {
+  useFetchStreams?: boolean;
+};
 
 // Initialize Firebase App
 export const app = initializeApp(firebaseConfig);
 
-// Initialize Firestore with configured databaseId and auto-detecting transport
-// (avoids forced legacy XHR long-polling stalls while preserving proxy compatibility).
+// Initialize Firestore with configured databaseId, XHR long-polling,
+// and disabled fetch ReadableStream buffering so proxies, campus firewalls,
+// and iframe sandboxes do not stall WebChannel while avoiding aggressive poll churn.
 function createFirestoreInstance(): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
   }
   try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalAutoDetectLongPolling: true,
-        experimentalLongPollingOptions: { timeoutSeconds: 20 },
-        ignoreUndefinedProperties: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    const settings: FirestoreSettingsWithTransport = {
+      experimentalForceLongPolling: true,
+      experimentalLongPollingOptions: { timeoutSeconds: 25 },
+      useFetchStreams: false,
+      ignoreUndefinedProperties: true,
+    };
+    return initializeFirestore(app, settings, firebaseConfig.firestoreDatabaseId);
   } catch {
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
   }
 }
 
 export const db = createFirestoreInstance();
+
+let networkEnableInFlight: Promise<void> | null = null;
+let firestoreMarkedOffline = false;
+
+export function markFirestoreOfflineState(offline: boolean): void {
+  firestoreMarkedOffline = offline;
+}
+
+export async function canReachFirestoreRest(timeoutMs = 4500): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (typeof fetch === 'undefined' || typeof window === 'undefined') return true;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      firebaseConfig.projectId
+    )}/databases/${encodeURIComponent(
+      firebaseConfig.firestoreDatabaseId
+    )}/documents/test/connection`;
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    return response.status > 0;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function ensureFirestoreNetwork(force = false): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!force && !firestoreMarkedOffline) return;
+  if (networkEnableInFlight) return networkEnableInFlight;
+
+  networkEnableInFlight = (async () => {
+    try {
+      await enableNetwork(db);
+      firestoreMarkedOffline = false;
+    } catch {
+      // Ignore transient network re-enable failures
+    } finally {
+      networkEnableInFlight = null;
+    }
+  })();
+
+  return networkEnableInFlight;
+}
 
 // Initialize Firebase Auth
 export const auth = getAuth(app);
@@ -165,20 +221,58 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
+async function waitForVisibleDocument(): Promise<void> {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const onVisibility = () => {
+      if (document.visibilityState !== 'hidden') {
+        document.removeEventListener('visibilitychange', onVisibility);
+        resolve();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+  });
+}
+
+let connectionProbeInFlight: Promise<boolean> | null = null;
+
 // Test connectivity on initial boot
 export async function testFirestoreConnection(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    firestoreMarkedOffline = true;
     return false;
   }
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase client appears offline or connecting.');
+  if (connectionProbeInFlight) {
+    return connectionProbeInFlight;
+  }
+
+  connectionProbeInFlight = (async () => {
+    await waitForVisibleDocument();
+
+    const reachable = await canReachFirestoreRest(4500);
+    if (!reachable) {
+      firestoreMarkedOffline = true;
+      return false;
     }
-    return false;
-  }
+
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      firestoreMarkedOffline = false;
+      return true;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('the client is offline')) {
+        firestoreMarkedOffline = true;
+        console.warn('Firebase client appears offline or connecting.');
+      }
+      return false;
+    } finally {
+      connectionProbeInFlight = null;
+    }
+  })();
+
+  return connectionProbeInFlight;
 }
 
 // Run connection verification in browser environments

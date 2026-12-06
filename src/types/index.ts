@@ -110,12 +110,14 @@ export interface Facility {
   imageUrl: string;
   description: string;
   status?: 'active' | 'inactive' | 'maintenance';
+  createdByEmail?: string;
 }
 
 export type BookingStatus = 'pending' | 'approved' | 'rejected';
 
 export interface BookingRequest {
   id: string;
+  uid?: string;
   referenceNumber: string;
   institutionId: string; // The host university owning the facility
   facilityId: string;
@@ -141,6 +143,21 @@ export interface BookingRequest {
   requesterInstitutionId?: string; // The university where the requester belongs
   requesterInstitutionName?: string;
   isExternalRequest?: boolean;
+}
+
+/**
+ * Non-PII anonymized availability slot published for approved reservations
+ * so end-users and external personnel can check schedule availability without seeing
+ * event titles, requester identities, or other users' pending/rejected requests.
+ */
+export interface FacilityBusySlot {
+  id: string; // Matches booking.id
+  facilityId: string;
+  institutionId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  status: 'approved';
 }
 
 export interface LoginSecurityEvent {
@@ -169,6 +186,12 @@ export interface PlatformSettings {
   defaultAdvanceBookingDays: number;
   requireInstitutionalEmailVerification: boolean;
   autoConflictDetection: boolean;
+  maxBookingDurationHours?: number;
+  minLeadTimeHours?: number;
+  maxPendingBookingsPerUser?: number;
+  requireExternalBookingApproval?: boolean;
+  enforceFacilityAccessCodes?: boolean;
+  customPlatformRules?: string[];
 }
 
 // ========================================================
@@ -417,8 +440,44 @@ export interface VerifiedFacilitySession {
   handlerId: string;
   handlerName: string;
   handlerEmail: string;
-  role: 'primary' | 'backup';
+  role: 'primary' | 'backup' | 'permitted';
   token: string;
   verifiedAt: string; // ISO
   expiresAt: number; // timestamp in ms
 }
+
+export interface FacilityCodeToken {
+  id: string; // SHA-256 token hash: sha256("smartspace_fac_code:" + facilityId + ":" + code)
+  facilityId: string;
+  institutionId: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface FacilityAccessPermission {
+  id: string; // `${facilityId}_${granteeKey}`
+  institutionId: string;
+  facilityId: string;
+  facilityName: string;
+  granteeUid?: string;
+  granteeEmail: string;
+  granteeName: string;
+  grantType: 'access_code_unlock' | 'handler_permission';
+  grantedByEmail: string;
+  grantedByName: string;
+  proofTokenHash?: string;
+  status: 'active' | 'revoked';
+  createdAt: string;
+  notes?: string;
+}
+
+export interface FacilityAccessIndex {
+  id: string; // normalized lowercase email
+  email: string;
+  institutionId: string;
+  facilityIds: string[];
+  lastModifiedFacilityId: string;
+  action: 'grant' | 'revoke';
+  updatedAt: string;
+}
+

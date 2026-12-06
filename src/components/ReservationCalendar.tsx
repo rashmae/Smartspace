@@ -62,6 +62,7 @@ export interface ReservationCalendarProps {
   role?: CalendarRole;
   currentUser: CalendarUser | null;
   institutionId: string;
+  authorizedFacilityIds?: string[];
   onCreate?: (prefill: CalendarSlotPrefill) => void;
   onUpdate?: (
     bookingId: string,
@@ -102,6 +103,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
   role: legacyRoleProp,
   currentUser,
   institutionId,
+  authorizedFacilityIds,
   onCreate,
   onUpdate,
   onCancel,
@@ -237,10 +239,16 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
   const filteredBookings = useMemo(() => {
     return bookings.filter((booking) => {
       const facility = facilityMap.get(booking.facilityId);
-      const canSee = canViewReservationDetails(booking, role, currentUser, institutionId);
+      const canSee = canViewReservationDetails(
+        booking,
+        role,
+        currentUser,
+        institutionId,
+        authorizedFacilityIds
+      );
       return matchesCalendarFilters(booking, facility, filters, canSee, currentUser);
     });
-  }, [bookings, facilityMap, role, currentUser, institutionId, filters]);
+  }, [bookings, facilityMap, role, currentUser, institutionId, authorizedFacilityIds, filters]);
 
   const bookingsByDate = useMemo(() => {
     const map = new Map<string, BookingRequest[]>();
@@ -988,6 +996,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                               viewerRole={role}
                               currentUser={currentUser}
                               activeInstitutionId={institutionId}
+                              authorizedFacilityIds={authorizedFacilityIds}
                               mode="block"
                               compact={heightPx < 48}
                               showInstitutionBadge={institutions.length > 1}
@@ -1527,6 +1536,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                                   viewerRole={role}
                                   currentUser={currentUser}
                                   activeInstitutionId={institutionId}
+                                  authorizedFacilityIds={authorizedFacilityIds}
                                   mode="chip"
                                   showInstitutionBadge={institutions.length > 1}
                                   canUpdate={canUpdate}
@@ -1593,6 +1603,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                                           viewerRole={role}
                                           currentUser={currentUser}
                                           activeInstitutionId={institutionId}
+                                          authorizedFacilityIds={authorizedFacilityIds}
                                           mode="chip"
                                           canUpdate={canUpdate}
                                           onApprove={onApprove}
@@ -1646,6 +1657,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                           viewerRole={role}
                           currentUser={currentUser}
                           activeInstitutionId={institutionId}
+                          authorizedFacilityIds={authorizedFacilityIds}
                           mode="list"
                           showInstitutionBadge={institutions.length > 1}
                           onApprove={onApprove}
@@ -1801,6 +1813,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                             viewerRole={role}
                             currentUser={currentUser}
                             activeInstitutionId={institutionId}
+                            authorizedFacilityIds={authorizedFacilityIds}
                             mode="list"
                             showInstitutionBadge={institutions.length > 1}
                             hasConflictWarning={
@@ -1928,6 +1941,7 @@ export const ReservationCalendar: React.FC<ReservationCalendarProps> = ({
                                 viewerRole={role}
                                 currentUser={currentUser}
                                 activeInstitutionId={institutionId}
+                                authorizedFacilityIds={authorizedFacilityIds}
                                 mode="timeline"
                                 canUpdate={canUpdate}
                                 onApprove={onApprove}

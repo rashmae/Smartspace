@@ -19,6 +19,14 @@ service cloud.firestore {
         id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidScopedId(id) {
+      return id is string &&
+        id.size() >= 3 &&
+        id.size() <= 180 &&
+        id.matches('^[a-zA-Z0-9_@.\\-]+$') &&
+        !id.matches('.*\\.\\..*');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -73,7 +81,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // 2. Role & Multi-Tenant Authorization Helpers
+    // 2. Role, School Scoping & Per-Facility Authorization Helpers
     // =========================================================================
     function isBootstrappedSuperAdmin() {
       return hasEmail() && (
@@ -125,21 +133,55 @@ service cloud.firestore {
       );
     }
 
-    function isFacilityHandlerFor(facilityId) {
-      return isVerified() && isValidId(facilityId) && (
+    function isUserEnrolledAtInstitution(institutionId) {
+      return isValidId(institutionId) && (
+        !exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) ||
         (
-          exists(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)) &&
-          get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)).data.assignmentStatus == 'active' &&
-          get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)).data.facilityId == facilityId
-        ) ||
-        (
-          exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role == 'facility_handler' &&
           get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
-          exists(/databases/$(database)/documents/facilities/$(facilityId)) &&
-          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId ==
-            get(/databases/$(database)/documents/facilities/$(facilityId)).data.institutionId
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == institutionId
         )
+      );
+    }
+
+    function hasActiveAssignmentByEmail(facilityId) {
+      return hasEmail() &&
+        exists(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + userEmailLower())) &&
+        get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + userEmailLower())).data.assignmentStatus == 'active' &&
+        get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + userEmailLower())).data.facilityId == facilityId;
+    }
+
+    function hasActiveAssignmentByUid(facilityId) {
+      return exists(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)) &&
+        get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)).data.assignmentStatus == 'active' &&
+        get(/databases/$(database)/documents/facilityAssignments/$(facilityId + '_' + request.auth.uid)).data.facilityId == facilityId;
+    }
+
+    function hasActivePermissionByEmail(facilityId) {
+      return hasEmail() &&
+        exists(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + userEmailLower())) &&
+        get(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + userEmailLower())).data.status == 'active' &&
+        get(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + userEmailLower())).data.facilityId == facilityId;
+    }
+
+    function hasActivePermissionByUid(facilityId) {
+      return exists(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + request.auth.uid)) &&
+        get(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/facilityPermissions/$(facilityId + '_' + request.auth.uid)).data.facilityId == facilityId;
+    }
+
+    function hasDirectFacilityGrant(facilityId) {
+      return isVerified() && isValidId(facilityId) && (
+        hasActiveAssignmentByEmail(facilityId) ||
+        hasActiveAssignmentByUid(facilityId) ||
+        hasActivePermissionByEmail(facilityId) ||
+        hasActivePermissionByUid(facilityId)
+      );
+    }
+
+    function hasFacilityAuthority(facilityId) {
+      return isVerified() && isValidId(facilityId) && (
+        isSuperAdmin() ||
+        hasDirectFacilityGrant(facilityId)
       );
     }
 
@@ -199,7 +241,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'institutionId', 'name', 'type', 'building', 'floor',
           'capacity', 'equipment', 'operatingHours', 'rules',
-          'bookingRequirements', 'imageUrl', 'description', 'status'
+          'bookingRequirements', 'imageUrl', 'description', 'status', 'createdByEmail'
         ]) &&
         data.id == facilityId &&
         isValidId(data.institutionId) &&
@@ -214,7 +256,8 @@ service cloud.firestore {
         isOptStringList(data, 'bookingRequirements', 50) &&
         isOptString(data, 'imageUrl', 500) &&
         isOptString(data, 'description', 1500) &&
-        (!data.keys().hasAny(['status']) || data.status in ['active', 'inactive', 'maintenance']);
+        (!data.keys().hasAny(['status']) || data.status in ['active', 'inactive', 'maintenance']) &&
+        isOptString(data, 'createdByEmail', 150);
     }
 
     function isValidBooking(data, bookingId) {
@@ -257,6 +300,18 @@ service cloud.firestore {
         isOptString(data, 'requesterInstitutionId', 128) &&
         isOptString(data, 'requesterInstitutionName', 200) &&
         isOptBool(data, 'isExternalRequest');
+    }
+
+    function isValidFacilityBusySlot(data, slotId) {
+      return data.keys().hasAll(['id', 'facilityId', 'institutionId', 'date', 'startTime', 'endTime', 'status']) &&
+        data.keys().hasOnly(['id', 'facilityId', 'institutionId', 'date', 'startTime', 'endTime', 'status']) &&
+        data.id == slotId &&
+        isValidId(data.facilityId) &&
+        isValidId(data.institutionId) &&
+        isReqString(data, 'date', 30) &&
+        isReqString(data, 'startTime', 20) &&
+        isReqString(data, 'endTime', 20) &&
+        data.status == 'approved';
     }
 
     function isValidInstitutionalRegistration(data, registrationId) {
@@ -332,7 +387,9 @@ service cloud.firestore {
           'id', 'platformName', 'platformTagline', 'primaryColor',
           'globalAnnouncement', 'announcementActive', 'allowCrossUniversityDiscovery',
           'defaultAdvanceBookingDays', 'requireInstitutionalEmailVerification',
-          'autoConflictDetection'
+          'autoConflictDetection', 'maxBookingDurationHours', 'minLeadTimeHours',
+          'maxPendingBookingsPerUser', 'requireExternalBookingApproval',
+          'enforceFacilityAccessCodes', 'customPlatformRules'
         ]) &&
         data.id == 'global' &&
         isReqString(data, 'platformName', 100) &&
@@ -343,7 +400,13 @@ service cloud.firestore {
         isOptBool(data, 'allowCrossUniversityDiscovery') &&
         (!data.keys().hasAny(['defaultAdvanceBookingDays']) || (data.defaultAdvanceBookingDays is number && data.defaultAdvanceBookingDays >= 1 && data.defaultAdvanceBookingDays <= 365)) &&
         isOptBool(data, 'requireInstitutionalEmailVerification') &&
-        isOptBool(data, 'autoConflictDetection')
+        isOptBool(data, 'autoConflictDetection') &&
+        (!data.keys().hasAny(['maxBookingDurationHours']) || (data.maxBookingDurationHours is number && data.maxBookingDurationHours >= 1 && data.maxBookingDurationHours <= 24)) &&
+        (!data.keys().hasAny(['minLeadTimeHours']) || (data.minLeadTimeHours is number && data.minLeadTimeHours >= 0 && data.minLeadTimeHours <= 72)) &&
+        (!data.keys().hasAny(['maxPendingBookingsPerUser']) || (data.maxPendingBookingsPerUser is number && data.maxPendingBookingsPerUser >= 1 && data.maxPendingBookingsPerUser <= 20)) &&
+        isOptBool(data, 'requireExternalBookingApproval') &&
+        isOptBool(data, 'enforceFacilityAccessCodes') &&
+        isOptStringList(data, 'customPlatformRules', 20)
       ) || (
         settingsId in [
           'facility_handlers', 'facility_assignments', 'facility_approval_logs',
@@ -389,12 +452,12 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'institutionId', 'facilityId', 'facilityName', 'handlerUserId',
           'handlerName', 'handlerEmail', 'assignmentRole', 'assignmentStatus',
-          'assignedAt', 'assignedBy', 'accessCodeConfigured', 'accessCodeHash', 'notes'
+          'assignedAt', 'assignedBy', 'accessCodeConfigured', 'notes'
         ]) &&
         data.id == assignmentId &&
         isValidId(data.institutionId) &&
         isValidId(data.facilityId) &&
-        isValidId(data.handlerUserId) &&
+        isValidScopedId(data.handlerUserId) &&
         data.assignmentRole in ['primary', 'backup'] &&
         data.assignmentStatus in ['active', 'revoked'] &&
         isOptString(data, 'facilityName', 200) &&
@@ -403,8 +466,52 @@ service cloud.firestore {
         isOptString(data, 'assignedAt', 50) &&
         isOptString(data, 'assignedBy', 150) &&
         isOptBool(data, 'accessCodeConfigured') &&
-        isOptString(data, 'accessCodeHash', 128) &&
         isOptString(data, 'notes', 1000);
+    }
+
+    function isValidFacilityCodeToken(data, tokenHash) {
+      return data.keys().hasAll(['id', 'facilityId', 'institutionId', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly(['id', 'facilityId', 'institutionId', 'updatedAt', 'updatedBy']) &&
+        data.id == tokenHash &&
+        isValidId(data.facilityId) &&
+        isValidId(data.institutionId) &&
+        isReqString(data, 'updatedAt', 50) &&
+        isReqString(data, 'updatedBy', 150);
+    }
+
+    function isValidFacilityPermission(data, permissionId) {
+      return data.keys().hasAll(['id', 'institutionId', 'facilityId', 'granteeEmail', 'grantType', 'grantedByEmail', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'institutionId', 'facilityId', 'facilityName', 'granteeUid',
+          'granteeEmail', 'granteeName', 'grantType', 'grantedByEmail',
+          'grantedByName', 'proofTokenHash', 'status', 'createdAt', 'notes'
+        ]) &&
+        data.id == permissionId &&
+        isValidId(data.institutionId) &&
+        isValidId(data.facilityId) &&
+        isReqString(data, 'granteeEmail', 150) &&
+        data.grantType in ['access_code_unlock', 'handler_permission'] &&
+        isReqString(data, 'grantedByEmail', 150) &&
+        data.status in ['active', 'revoked'] &&
+        isOptString(data, 'facilityName', 200) &&
+        isOptString(data, 'granteeUid', 128) &&
+        isOptString(data, 'granteeName', 150) &&
+        isOptString(data, 'grantedByName', 150) &&
+        isOptString(data, 'proofTokenHash', 128) &&
+        isOptString(data, 'createdAt', 50) &&
+        isOptString(data, 'notes', 1000);
+    }
+
+    function isValidFacilityAccessIndex(data, emailId) {
+      return data.keys().hasAll(['id', 'email', 'institutionId', 'facilityIds', 'lastModifiedFacilityId', 'action', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'email', 'institutionId', 'facilityIds', 'lastModifiedFacilityId', 'action', 'updatedAt']) &&
+        data.id == emailId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 && data.email == emailId &&
+        isValidId(data.institutionId) &&
+        isValidStringList(data.facilityIds, 50) &&
+        isValidId(data.lastModifiedFacilityId) &&
+        data.action in ['grant', 'revoke'] &&
+        isReqString(data, 'updatedAt', 50);
     }
 
     function isValidFacilityApprovalLog(data, logId) {
@@ -418,12 +525,12 @@ service cloud.firestore {
         data.id == logId &&
         isValidId(data.institutionId) &&
         isValidId(data.facilityId) &&
-        isValidId(data.handlerUserId) &&
+        isValidScopedId(data.handlerUserId) &&
         isReqString(data, 'decision', 50) &&
         isReqString(data, 'timestamp', 50) &&
         isOptString(data, 'facilityName', 200) &&
         isOptString(data, 'handlerName', 150) &&
-        (!data.keys().hasAny(['handlerRole']) || data.handlerRole in ['primary', 'backup']) &&
+        (!data.keys().hasAny(['handlerRole']) || data.handlerRole in ['primary', 'backup', 'permitted']) &&
         isOptString(data, 'bookingId', 128) &&
         isOptString(data, 'bookingReference', 64) &&
         isOptString(data, 'eventName', 200) &&
@@ -487,9 +594,10 @@ service cloud.firestore {
     }
 
     // 2. Facilities and Reservable Spaces
+    // Read-visible to verified users for discovery; edits/deletes restricted to Super Admin or authorized facility handler
     match /facilities/{facilityId} {
       allow get: if isValidId(facilityId) && isVerified() && isValidId(existing().institutionId);
-      allow list: if isVerified() && existing().keys().hasAny(['institutionId']) && existing().institutionId is string && existing().institutionId.size() > 0;
+      allow list: if isVerified() && existing().keys().hasAny(['institutionId']) && existing().institutionId is string && existing().institutionId.size() > 0 && existing().institutionId.size() <= 128;
       allow create: if isVerified() && isValidId(facilityId) &&
         isValidFacility(incoming(), facilityId) &&
         exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
@@ -501,7 +609,7 @@ service cloud.firestore {
         (
           isSuperAdmin() ||
           (
-            isInstitutionAdmin(existing().institutionId) &&
+            hasFacilityAuthority(facilityId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'type', 'building', 'floor', 'capacity', 'equipment',
               'operatingHours', 'rules', 'bookingRequirements', 'imageUrl',
@@ -510,16 +618,15 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerified() && isValidId(facilityId) &&
-        (isSuperAdmin() || isInstitutionAdmin(existing().institutionId));
+        (isSuperAdmin() || hasFacilityAuthority(facilityId));
     }
 
-    // 3. Facility Booking Requests & Permit Schedules
+    // 3. Facility Booking Requests & Permit Schedules (Strict Requester + Authorized Facility Isolation)
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isVerified() && (
         isBookingOwner(existing()) ||
         isSuperAdmin() ||
-        isInstitutionAdmin(existing().institutionId) ||
-        isFacilityHandlerFor(existing().facilityId)
+        hasFacilityAuthority(existing().facilityId)
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
@@ -527,7 +634,12 @@ service cloud.firestore {
         (hasEmail() && existing().keys().hasAny(['requesterEmail']) && existing().requesterEmail is string && (
           existing().requesterEmail == userEmailLower() ||
           existing().requesterEmail.lower() == userEmailLower()
-        ))
+        )) ||
+        (
+          hasEmail() &&
+          exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+          existing().facilityId in get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds
+        )
       );
       allow create: if isVerified() && isValidId(bookingId) &&
         isValidBooking(incoming(), bookingId) &&
@@ -548,17 +660,15 @@ service cloud.firestore {
         (
           isSuperAdmin() ||
           (
-            // Action: Requester cancels pending or approved booking
             isBookingOwner(existing()) &&
             existing().status in ['pending', 'approved'] &&
             incoming().status == 'cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status'])
           ) ||
           (
-            // Action: Institutional Admin or Assigned Facility Handler approves/rejects pending booking
             existing().status == 'pending' &&
             incoming().status in ['approved', 'rejected'] &&
-            (isInstitutionAdmin(existing().institutionId) || isFacilityHandlerFor(existing().facilityId)) &&
+            hasFacilityAuthority(existing().facilityId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'reviewedAt', 'reviewedBy', 'rejectionReason', 'qrPermitCode', 'permitReference'
             ])
@@ -566,7 +676,27 @@ service cloud.firestore {
         );
       allow delete: if isVerified() && isValidId(bookingId) && (
         isSuperAdmin() ||
+        hasFacilityAuthority(existing().facilityId) ||
         (isBookingOwner(existing()) && existing().status == 'pending')
+      );
+    }
+
+    // 3B. Anonymized Facility Busy Slots (Zero PII for public availability checking)
+    match /facilityBusySlots/{slotId} {
+      allow get: if isValidId(slotId) && isVerified() && existing().status == 'approved';
+      allow list: if isVerified() && existing().status == 'approved';
+      allow create, update: if isVerified() && isValidId(slotId) &&
+        isValidFacilityBusySlot(incoming(), slotId) &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (isSuperAdmin() || hasFacilityAuthority(incoming().facilityId));
+      allow delete: if isVerified() && isValidId(slotId) && (
+        isSuperAdmin() ||
+        hasFacilityAuthority(existing().facilityId) ||
+        (
+          exists(/databases/$(database)/documents/bookings/$(slotId)) &&
+          isBookingOwner(get(/databases/$(database)/documents/bookings/$(slotId)).data)
+        )
       );
     }
 
@@ -677,7 +807,7 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(settingsId) && isSuperAdmin();
     }
 
-    // 8. Facility Handlers
+    // 8. Facility Handlers (School-Scoped Personnel Directory)
     match /facilityHandlers/{handlerId} {
       allow get: if isValidId(handlerId) && isVerified() && (
         isSuperAdmin() ||
@@ -689,7 +819,18 @@ service cloud.firestore {
         (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && (
           existing().email == userEmailLower() ||
           existing().email.lower() == userEmailLower()
-        ))
+        )) ||
+        (
+          hasEmail() &&
+          exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+        ) ||
+        (
+          exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role in ['university_admin', 'admin', 'facility_handler'] &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == existing().institutionId
+        )
       );
       allow create: if isVerified() && isValidId(handlerId) &&
         isValidFacilityHandler(incoming(), handlerId) &&
@@ -707,7 +848,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'name', 'email', 'phone', 'titleOrDesignation',
               'department', 'status', 'assignedFacilityIds', 'isPrimary',
-              'hasAccessCode', 'notes'
+              'hasAccessCode', 'approvalCount', 'lastActive', 'lastActiveAt', 'notes'
             ])
           )
         );
@@ -715,11 +856,12 @@ service cloud.firestore {
         (isSuperAdmin() || isInstitutionAdmin(existing().institutionId));
     }
 
-    // 9. Facility Assignments
+    // 9. Facility Assignments (Per-Facility Handler Authority; Zero Code Hashes Stored)
     match /facilityAssignments/{assignmentId} {
-      allow get: if isValidId(assignmentId) && isVerified() && (
+      allow get: if isValidScopedId(assignmentId) && isVerified() && (
         isSuperAdmin() ||
         isInstitutionAdmin(existing().institutionId) ||
+        hasFacilityAuthority(existing().facilityId) ||
         existing().handlerUserId == request.auth.uid ||
         (hasEmail() && existing().keys().hasAny(['handlerEmail']) && existing().handlerEmail is string && existing().handlerEmail.lower() == userEmailLower())
       );
@@ -729,14 +871,39 @@ service cloud.firestore {
         (hasEmail() && existing().keys().hasAny(['handlerEmail']) && existing().handlerEmail is string && (
           existing().handlerEmail == userEmailLower() ||
           existing().handlerEmail.lower() == userEmailLower()
-        ))
+        )) ||
+        (
+          hasEmail() &&
+          exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+        ) ||
+        (
+          exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role in ['university_admin', 'admin', 'facility_handler'] &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == existing().institutionId
+        )
       );
-      allow create: if isVerified() && isValidId(assignmentId) &&
+      allow create: if isVerified() && isValidScopedId(assignmentId) &&
         isValidFacilityAssignment(incoming(), assignmentId) &&
         exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
         exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
-        (isSuperAdmin() || isInstitutionAdmin(incoming().institutionId));
-      allow update: if isVerified() && isValidId(assignmentId) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (
+          isSuperAdmin() ||
+          hasFacilityAuthority(incoming().facilityId) ||
+          (
+            isInstitutionAdmin(incoming().institutionId) &&
+            hasEmail() &&
+            incoming().keys().hasAny(['handlerEmail']) &&
+            incoming().handlerEmail is string &&
+            incoming().handlerEmail.lower() == userEmailLower() &&
+            get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.keys().hasAny(['createdByEmail']) &&
+            get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.createdByEmail is string &&
+            get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.createdByEmail.lower() == userEmailLower()
+          )
+        );
+      allow update: if isVerified() && isValidScopedId(assignmentId) &&
         isValidFacilityAssignment(incoming(), assignmentId) &&
         incoming().id == existing().id &&
         incoming().institutionId == existing().institutionId &&
@@ -745,33 +912,187 @@ service cloud.firestore {
         (
           isSuperAdmin() ||
           (
-            isInstitutionAdmin(existing().institutionId) &&
+            hasFacilityAuthority(existing().facilityId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'assignmentRole', 'assignmentStatus', 'accessCodeConfigured',
-              'accessCodeHash', 'handlerName', 'handlerEmail', 'notes'
+              'handlerName', 'handlerEmail', 'notes'
             ])
           )
         );
-      allow delete: if isVerified() && isValidId(assignmentId) &&
-        (isSuperAdmin() || isInstitutionAdmin(existing().institutionId));
+      allow delete: if isVerified() && isValidScopedId(assignmentId) &&
+        (isSuperAdmin() || hasFacilityAuthority(existing().facilityId));
     }
 
-    // 10. Facility Approval & Access Logs (Immutable Audit Trail)
+    // 9B. Non-Enumerable Facility Access Code Verification Tokens
+    match /facilityCodeTokens/{tokenHash} {
+      allow list: if false;
+      allow get: if isValidId(tokenHash) && isVerified() &&
+        isUserEnrolledAtInstitution(existing().institutionId);
+      allow create, update: if isVerified() && isValidId(tokenHash) &&
+        isValidFacilityCodeToken(incoming(), tokenHash) &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (isSuperAdmin() || hasFacilityAuthority(incoming().facilityId));
+      allow delete: if isValidId(tokenHash) && isVerified() &&
+        (isSuperAdmin() || hasFacilityAuthority(existing().facilityId));
+    }
+
+    // 9C. Facility Permissions (Delegated Handler Grants & Code-Unlock Authorizations)
+    match /facilityPermissions/{permissionId} {
+      allow get: if isValidScopedId(permissionId) && isVerified() && (
+        isSuperAdmin() ||
+        hasFacilityAuthority(existing().facilityId) ||
+        (hasEmail() && existing().granteeEmail.lower() == userEmailLower()) ||
+        (existing().keys().hasAny(['granteeUid']) && existing().granteeUid == request.auth.uid)
+      );
+      allow list: if isVerified() && (
+        isBootstrappedSuperAdmin() ||
+        (existing().keys().hasAny(['granteeUid']) && existing().granteeUid == request.auth.uid) ||
+        (hasEmail() && existing().keys().hasAny(['granteeEmail']) && existing().granteeEmail is string && (
+          existing().granteeEmail == userEmailLower() ||
+          existing().granteeEmail.lower() == userEmailLower()
+        )) ||
+        (
+          hasEmail() &&
+          exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+        ) ||
+        (
+          exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role in ['university_admin', 'admin', 'facility_handler'] &&
+          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == existing().institutionId
+        )
+      );
+      allow create, update: if isVerified() && isValidScopedId(permissionId) &&
+        isValidFacilityPermission(incoming(), permissionId) &&
+        exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (
+          isSuperAdmin() ||
+          (
+            incoming().grantType == 'handler_permission' &&
+            hasFacilityAuthority(incoming().facilityId)
+          ) ||
+          (
+            incoming().grantType == 'access_code_unlock' &&
+            incoming().status == 'active' &&
+            hasEmail() &&
+            incoming().granteeEmail.lower() == userEmailLower() &&
+            isUserEnrolledAtInstitution(incoming().institutionId) &&
+            incoming().keys().hasAny(['proofTokenHash']) &&
+            isValidId(incoming().proofTokenHash) &&
+            exists(/databases/$(database)/documents/facilityCodeTokens/$(incoming().proofTokenHash)) &&
+            get(/databases/$(database)/documents/facilityCodeTokens/$(incoming().proofTokenHash)).data.facilityId == incoming().facilityId &&
+            get(/databases/$(database)/documents/facilityCodeTokens/$(incoming().proofTokenHash)).data.institutionId == incoming().institutionId
+          )
+        );
+      allow delete: if isValidScopedId(permissionId) && isVerified() &&
+        (isSuperAdmin() || hasFacilityAuthority(existing().facilityId));
+    }
+
+    // 9D. Per-User Facility Access Index (Atomic Single-Facility Delta Guard)
+    match /facilityAccessIndex/{emailId} {
+      allow get: if isValidScopedId(emailId) && isVerified() && (
+        isSuperAdmin() ||
+        (hasEmail() && emailId == userEmailLower())
+      );
+      allow list: if isVerified() && (
+        isBootstrappedSuperAdmin() ||
+        (hasEmail() && existing().keys().hasAny(['email']) && existing().email == userEmailLower())
+      );
+      allow create: if isVerified() && isValidScopedId(emailId) &&
+        isValidFacilityAccessIndex(incoming(), emailId) &&
+        exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().lastModifiedFacilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().lastModifiedFacilityId)).data.institutionId == incoming().institutionId &&
+        (
+          isSuperAdmin() ||
+          (
+            incoming().facilityIds.size() == 0 &&
+            hasEmail() && emailId == userEmailLower()
+          ) ||
+          (
+            incoming().action == 'grant' &&
+            incoming().facilityIds.size() == 1 &&
+            incoming().facilityIds[0] == incoming().lastModifiedFacilityId &&
+            (
+              hasFacilityAuthority(incoming().lastModifiedFacilityId) ||
+              (hasEmail() && emailId == userEmailLower() && hasDirectFacilityGrant(incoming().lastModifiedFacilityId))
+            )
+          )
+        );
+      allow update: if isVerified() && isValidScopedId(emailId) &&
+        isValidFacilityAccessIndex(incoming(), emailId) &&
+        incoming().id == existing().id &&
+        incoming().email == existing().email &&
+        incoming().institutionId == existing().institutionId &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().lastModifiedFacilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().lastModifiedFacilityId)).data.institutionId == existing().institutionId &&
+        (
+          isSuperAdmin() ||
+          (
+            (
+              (
+                incoming().action == 'grant' &&
+                incoming().lastModifiedFacilityId in incoming().facilityIds &&
+                (
+                  incoming().facilityIds == existing().facilityIds ||
+                  (
+                    incoming().facilityIds.hasAll(existing().facilityIds) &&
+                    incoming().facilityIds.size() == existing().facilityIds.size() + 1 &&
+                    !(incoming().lastModifiedFacilityId in existing().facilityIds)
+                  )
+                ) &&
+                (
+                  hasFacilityAuthority(incoming().lastModifiedFacilityId) ||
+                  (hasEmail() && emailId == userEmailLower() && hasDirectFacilityGrant(incoming().lastModifiedFacilityId))
+                )
+              ) ||
+              (
+                incoming().action == 'revoke' &&
+                !(incoming().lastModifiedFacilityId in incoming().facilityIds) &&
+                (
+                  incoming().facilityIds == existing().facilityIds ||
+                  (
+                    existing().facilityIds.hasAll(incoming().facilityIds) &&
+                    existing().facilityIds.size() == incoming().facilityIds.size() + 1
+                  )
+                ) &&
+                (
+                  hasFacilityAuthority(incoming().lastModifiedFacilityId) ||
+                  (hasEmail() && emailId == userEmailLower() && !hasDirectFacilityGrant(incoming().lastModifiedFacilityId))
+                )
+              )
+            )
+          )
+        );
+      allow delete: if isValidScopedId(emailId) && isVerified() && isSuperAdmin();
+    }
+
+    // 10. Facility Approval & Access Logs (Immutable Audit Trail; Scoped to Authorized Facilities)
     match /facilityApprovalLogs/{logId} {
       allow get: if isValidId(logId) && isVerified() && (
         isSuperAdmin() ||
-        isInstitutionAdmin(existing().institutionId) ||
+        hasFacilityAuthority(existing().facilityId) ||
         existing().handlerUserId == request.auth.uid
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
-        existing().handlerUserId == request.auth.uid
+        existing().handlerUserId == request.auth.uid ||
+        (
+          hasEmail() &&
+          exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+          existing().facilityId in get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds
+        )
       );
       allow create: if isVerified() && isValidId(logId) &&
         isValidFacilityApprovalLog(incoming(), logId) &&
         exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
         exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
-        (isSuperAdmin() || isInstitutionAdmin(incoming().institutionId) || isFacilityHandlerFor(incoming().facilityId));
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (isSuperAdmin() || hasFacilityAuthority(incoming().facilityId));
       allow update, delete: if false;
     }
   }

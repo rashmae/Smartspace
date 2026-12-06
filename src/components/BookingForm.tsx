@@ -49,7 +49,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     setActiveView,
     currentRole,
     currentUser,
+    isLoggedIn,
+    hasFacilityAuthority,
     currentInstitution,
+    platformSettings,
   } = useApp();
   const { recordFormConsent } = useConsent();
 
@@ -107,6 +110,12 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       setFacilityId(institutionFacilities[0].id);
     }
   }, [prefilledSlot, selectedFacility, institutionFacilities]);
+
+  useEffect(() => {
+    if (isLoggedIn && currentUser?.email) {
+      setRequesterEmail(currentUser.email);
+    }
+  }, [isLoggedIn, currentUser?.email]);
 
   const activeFacility = useMemo(() => {
     return (
@@ -655,7 +664,17 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 <div>
                   <strong className="block font-semibold">Overlapping Schedule Conflict Detected</strong>
                   <span>
-                    Another reservation &ldquo;{conflictCheck.conflictingBooking.eventName}&rdquo; is already APPROVED for this facility on {date} from {formatTo12Hour(conflictCheck.conflictingBooking.startTime)} to {formatTo12Hour(conflictCheck.conflictingBooking.endTime)}.
+                    {(() => {
+                      const cb = conflictCheck.conflictingBooking;
+                      const isOwn =
+                        Boolean(currentUser?.email) &&
+                        cb.requesterEmail?.toLowerCase() === currentUser?.email?.toLowerCase();
+                      const canInspect = isOwn || hasFacilityAuthority(facilityId);
+                      const label = canInspect
+                        ? `“${cb.eventName}”`
+                        : 'an existing approved schedule block';
+                      return `Conflicts with ${label} for this facility on ${date} from ${formatTo12Hour(cb.startTime)} to ${formatTo12Hour(cb.endTime)}.`;
+                    })()}
                   </span>
                 </div>
               </div>
@@ -724,15 +743,29 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   ref={requesterEmailRef}
                   id="booking-requester-email"
                   type="email"
-                  value={requesterEmail}
-                  onChange={(e) => setRequesterEmail(e.target.value)}
+                  readOnly={Boolean(isLoggedIn && currentUser?.email)}
+                  value={isLoggedIn && currentUser?.email ? currentUser.email : requesterEmail}
+                  onChange={(e) => {
+                    if (!(isLoggedIn && currentUser?.email)) {
+                      setRequesterEmail(e.target.value);
+                    }
+                  }}
                   aria-required="true"
                   aria-invalid={fieldErrors.requesterEmail ? 'true' : 'false'}
                   aria-describedby={fieldErrors.requesterEmail ? 'booking-requester-email-error' : undefined}
-                  className={`w-full px-3 py-2 text-xs bg-slate-50 border rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0077C8] focus:bg-white ${
+                  className={`w-full px-3 py-2 text-xs border rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0077C8] ${
+                    isLoggedIn && currentUser?.email
+                      ? 'bg-slate-100 text-slate-700 cursor-not-allowed'
+                      : 'bg-slate-50 focus:bg-white'
+                  } ${
                     fieldErrors.requesterEmail ? 'border-red-500 bg-red-50/30' : 'border-slate-300'
                   }`}
                 />
+                {isLoggedIn && currentUser?.email && (
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Locked to your verified account email so requests stay private to you.
+                  </p>
+                )}
                 {fieldErrors.requesterEmail && (
                   <p id="booking-requester-email-error" role="alert" className="text-xs text-red-700 font-semibold mt-1">
                     {fieldErrors.requesterEmail}
@@ -772,14 +805,34 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             </div>
           </fieldset>
 
-          {/* Protocol Disclosure */}
+          {/* Protocol & Platform Rules Disclosure */}
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs text-slate-700 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-[#0077C8] shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1">
-              <strong className="text-slate-900 block">SmartSpace Reservation Protocol:</strong>
-              <p>
-                Submitting this form registers a <strong>Pending Request</strong>. No facility is officially reserved or permitted for use until reviewed and approved by the designated Facility Administrator.
-              </p>
+            <div className="space-y-2 flex-1">
+              <div>
+                <strong className="text-slate-900 block">SmartSpace Reservation Rules &amp; Protocol:</strong>
+                <p className="mt-0.5">
+                  Submitting this form registers a <strong>Pending Request</strong>. No facility is officially reserved until approved by an authorized handler.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 pt-1 border-t border-slate-200/80 tabular-nums">
+                <span>
+                  Advance window: <strong className="text-slate-800">{platformSettings.defaultAdvanceBookingDays} days</strong>
+                </span>
+                <span>
+                  Max duration: <strong className="text-slate-800">{platformSettings.maxBookingDurationHours || 8} hrs/booking</strong>
+                </span>
+                <span>
+                  Max pending: <strong className="text-slate-800">{platformSettings.maxPendingBookingsPerUser || 5} active</strong>
+                </span>
+              </div>
+              {platformSettings.customPlatformRules && platformSettings.customPlatformRules.length > 0 && (
+                <ul className="space-y-1 text-[11px] text-slate-700 list-disc pl-4 pt-0.5">
+                  {platformSettings.customPlatformRules.map((rule, idx) => (
+                    <li key={idx}>{rule}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
 

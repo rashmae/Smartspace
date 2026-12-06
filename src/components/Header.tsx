@@ -41,7 +41,9 @@ export const Header: React.FC<HeaderProps> = ({
     activeView,
     setActiveView,
     institutionBookings,
+    userBookings,
     currentUser,
+    isLoggedIn,
     logout,
     openAuthPortal,
     setIsDemoModalOpen,
@@ -87,20 +89,26 @@ export const Header: React.FC<HeaderProps> = ({
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Campus Workspace
                     </span>
-                    <div className="relative group">
-                      <select
-                        value={currentInstitution.id}
-                        onChange={(e) => setInstitutionId(e.target.value)}
-                        className="text-xs font-bold text-slate-800 bg-transparent pr-5 py-0.5 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
-                      >
-                        {allInstitutions.map((inst) => (
-                          <option key={inst.id} value={inst.id}>
-                            {inst.shortName} · {inst.type}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                    {isLoggedIn ? (
+                      <span className="text-xs font-bold text-slate-800 py-0.5">
+                        {currentInstitution.shortName} · {currentInstitution.type}
+                      </span>
+                    ) : (
+                      <div className="relative group">
+                        <select
+                          value={currentInstitution.id}
+                          onChange={(e) => setInstitutionId(e.target.value)}
+                          className="text-xs font-bold text-slate-800 bg-transparent pr-5 py-0.5 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500 rounded"
+                        >
+                          {allInstitutions.map((inst) => (
+                            <option key={inst.id} value={inst.id}>
+                              {inst.shortName} · {inst.type}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -244,69 +252,93 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </div>
             ) : (
-              /* WORKSPACE 3-ROLE DEMO SWITCHER */
+              /* WORKSPACE CONTROLS: Signed-in identity badge or Demo 3-Role Switcher */
               <div className="flex items-center gap-2">
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-2xs">
-                  {/* Role 1: Student / Faculty */}
-                  <button
-                    onClick={() => {
-                      setCurrentRole('student');
-                      if (activeView === 'super-admin' || activeView === 'admin-requests' || activeView === 'admin-facilities' || activeView === 'admin-records' || activeView === 'reports') {
-                        setActiveView('facilities');
-                      }
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
-                      currentRole === 'student' || currentRole === 'faculty'
-                        ? 'bg-white text-blue-700 shadow-xs font-bold ring-1 ring-slate-200'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                    title="Switch to Student / Faculty Requester Mode"
-                  >
-                    <User className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">User</span>
-                  </button>
-
-                  {/* Role 2: University Facility Administrator */}
-                  <button
-                    onClick={() => {
-                      setCurrentRole('university_admin');
-                      if (activeView === 'super-admin' || activeView === 'new-booking' || activeView === 'my-bookings') {
-                        setActiveView('admin-requests');
-                      }
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
-                      currentRole === 'university_admin' || currentRole === 'admin'
-                        ? 'bg-slate-900 text-white shadow-xs font-bold'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                    title="Switch to University Facility Administrator Mode"
-                  >
-                    <Shield className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="hidden sm:inline">University Admin</span>
-                    {pendingCount > 0 && (
-                      <span className="ml-1 px-1.5 py-0.2 bg-amber-400 text-slate-950 text-[10px] font-black rounded-full">
-                        {pendingCount}
+                {isLoggedIn && currentRole !== 'super_admin' ? (
+                  <div className="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      {currentRole === 'university_admin' || currentRole === 'admin' || currentRole === 'facility_handler' ? (
+                        <Shield className="w-3.5 h-3.5 text-amber-600" />
+                      ) : (
+                        <User className="w-3.5 h-3.5 text-blue-700" />
+                      )}
+                      <span className="hidden sm:inline truncate max-w-[160px]">
+                        {currentUser?.name || currentUser?.email}
                       </span>
-                    )}
-                  </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => logout()}
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer"
+                      title="Sign out"
+                    >
+                      <LogOut className="w-3 h-3" />
+                      <span className="hidden sm:inline">Sign Out</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-2xs">
+                    {/* Role 1: Student / Faculty */}
+                    <button
+                      onClick={() => {
+                        setCurrentRole('student');
+                        if (activeView === 'super-admin' || activeView === 'admin-requests' || activeView === 'admin-facilities' || activeView === 'admin-records' || activeView === 'reports') {
+                          setActiveView('facilities');
+                        }
+                      }}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+                        currentRole === 'student' || currentRole === 'faculty'
+                          ? 'bg-white text-blue-700 shadow-xs font-bold ring-1 ring-slate-200'
+                          : 'text-slate-600 hover:text-slate-900 font-medium'
+                      }`}
+                      title="Switch to Student / Faculty Requester Mode"
+                    >
+                      <User className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">User</span>
+                    </button>
 
-                  {/* Role 3: SmartSpace Super Admin */}
-                  <button
-                    onClick={() => {
-                      setCurrentRole('super_admin');
-                      setActiveView('super-admin');
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
-                      currentRole === 'super_admin'
-                        ? 'bg-indigo-700 text-white shadow-xs font-bold'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                    title="Switch to SmartSpace Super Admin (Platform Level)"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-indigo-300" />
-                    <span className="hidden sm:inline">Super Admin</span>
-                  </button>
-                </div>
+                    {/* Role 2: University Facility Administrator */}
+                    <button
+                      onClick={() => {
+                        setCurrentRole('university_admin');
+                        if (activeView === 'super-admin' || activeView === 'new-booking' || activeView === 'my-bookings') {
+                          setActiveView('admin-requests');
+                        }
+                      }}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+                        currentRole === 'university_admin' || currentRole === 'admin'
+                          ? 'bg-slate-900 text-white shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900 font-medium'
+                      }`}
+                      title="Switch to University Facility Administrator Mode"
+                    >
+                      <Shield className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="hidden sm:inline">University Admin</span>
+                      {pendingCount > 0 && (
+                        <span className="ml-1 px-1.5 py-0.2 bg-amber-400 text-slate-950 text-[10px] font-black rounded-full">
+                          {pendingCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {/* Role 3: SmartSpace Super Admin */}
+                    <button
+                      onClick={() => {
+                        setCurrentRole('super_admin');
+                        setActiveView('super-admin');
+                      }}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+                        currentRole === 'super_admin'
+                          ? 'bg-indigo-700 text-white shadow-xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900 font-medium'
+                      }`}
+                      title="Switch to SmartSpace Super Admin (Platform Level)"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-300" />
+                      <span className="hidden sm:inline">Super Admin</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Return to Landing shortcut */}
                 <button
@@ -361,9 +393,9 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <CalendarCheck2 className="w-3.5 h-3.5" />
                   <span>My Booking Requests</span>
-                  {institutionBookings.length > 0 && (
+                  {userBookings.length > 0 && (
                     <span className="ml-1 px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded-full text-[10px]">
-                      {institutionBookings.length}
+                      {userBookings.length}
                     </span>
                   )}
                 </button>

@@ -302,7 +302,7 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[60] overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
         >
           <motion.div
             key="exec-deck-dialog"

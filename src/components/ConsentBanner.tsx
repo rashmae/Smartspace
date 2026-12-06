@@ -90,7 +90,7 @@ export const ConsentBanner: React.FC = () => {
       {isBannerVisible && (
         <aside
           aria-label="Cookie and browser storage notice"
-          className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-lg z-50 bg-white border border-slate-300 shadow-2xl rounded-2xl p-4 sm:p-5 text-slate-900"
+          className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-lg z-40 bg-white border border-slate-300 shadow-2xl rounded-2xl p-4 sm:p-5 text-slate-900"
         >
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-[#0B1528]">
@@ -150,7 +150,7 @@ export const ConsentBanner: React.FC = () => {
       {isPreferencesOpen && (
         <div
           role="presentation"
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) closePreferences();
           }}

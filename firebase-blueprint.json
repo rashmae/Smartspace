@@ -23,6 +23,7 @@
         "allowExternalBookings": { "type": "boolean" },
         "bookingPolicy": { "type": "string", "enum": ["internal_only", "external_allowed", "approval_required"] },
         "externalBookingNotice": { "type": "string", "maxLength": 1000 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
         "description": { "type": "string", "maxLength": 1000 },
         "timeZone": { "type": "string", "maxLength": 100 },
         "brandColor": { "type": "string", "maxLength": 30 },
@@ -46,7 +47,10 @@
         "operatingHours": { "type": "object" },
         "rules": { "type": "array" },
         "bookingRequirements": { "type": "array" },
-        "imageUrl": { "type": "string", "maxLength": 500 }
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["active", "inactive", "maintenance"] },
+        "createdByEmail": { "type": "string", "format": "email", "maxLength": 150 }
       },
       "required": ["id", "institutionId", "name", "type", "capacity"]
     },
@@ -56,6 +60,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
         "referenceNumber": { "type": "string", "maxLength": 64 },
         "institutionId": { "type": "string", "maxLength": 128 },
         "facilityId": { "type": "string", "maxLength": 128 },
@@ -67,7 +72,7 @@
         "endTime": { "type": "string", "maxLength": 20 },
         "attendees": { "type": "number" },
         "requesterName": { "type": "string", "maxLength": 150 },
-        "requesterRole": { "type": "string", "maxLength": 50 },
+        "requesterRole": { "type": "string", "enum": ["Student", "Faculty"] },
         "requesterEmail": { "type": "string", "format": "email", "maxLength": 150 },
         "organization": { "type": "string", "maxLength": 200 },
         "notes": { "type": "string", "maxLength": 1000 },
@@ -76,9 +81,28 @@
         "reviewedAt": { "type": "string", "maxLength": 50 },
         "reviewedBy": { "type": "string", "maxLength": 150 },
         "rejectionReason": { "type": "string", "maxLength": 1000 },
-        "qrPermitCode": { "type": "string", "maxLength": 64 }
+        "qrPermitCode": { "type": "string", "maxLength": 64 },
+        "permitReference": { "type": "string", "maxLength": 64 },
+        "requesterInstitutionId": { "type": "string", "maxLength": 128 },
+        "requesterInstitutionName": { "type": "string", "maxLength": 200 },
+        "isExternalRequest": { "type": "boolean" }
       },
       "required": ["id", "institutionId", "facilityId", "eventName", "date", "startTime", "endTime", "requesterEmail", "status"]
+    },
+    "FacilityBusySlot": {
+      "title": "FacilityBusySlot",
+      "description": "Anonymized non-PII schedule slot for approved facility reservations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "facilityId": { "type": "string", "maxLength": 128 },
+        "institutionId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 30 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["approved"] }
+      },
+      "required": ["id", "facilityId", "institutionId", "date", "startTime", "endTime", "status"]
     },
     "InstitutionalRegistration": {
       "title": "InstitutionalRegistration",
@@ -136,7 +160,7 @@
         "institutionId": { "type": "string", "maxLength": 128 },
         "userType": { "type": "string", "maxLength": 100 },
         "organizationOrDept": { "type": "string", "maxLength": 200 },
-        "role": { "type": "string", "enum": ["student", "faculty", "university_admin", "super_admin"] },
+        "role": { "type": "string", "enum": ["student", "faculty", "university_admin", "admin", "facility_handler", "super_admin"] },
         "createdAt": { "type": "string", "maxLength": 50 },
         "status": { "type": "string", "enum": ["active", "suspended"] }
       },
@@ -152,10 +176,17 @@
         "platformTagline": { "type": "string", "maxLength": 200 },
         "primaryColor": { "type": "string", "maxLength": 30 },
         "globalAnnouncement": { "type": "string", "maxLength": 1000 },
+        "announcementActive": { "type": "boolean" },
         "allowCrossUniversityDiscovery": { "type": "boolean" },
         "defaultAdvanceBookingDays": { "type": "number" },
         "requireInstitutionalEmailVerification": { "type": "boolean" },
-        "autoConflictDetection": { "type": "boolean" }
+        "autoConflictDetection": { "type": "boolean" },
+        "maxBookingDurationHours": { "type": "number" },
+        "minLeadTimeHours": { "type": "number" },
+        "maxPendingBookingsPerUser": { "type": "number" },
+        "requireExternalBookingApproval": { "type": "boolean" },
+        "enforceFacilityAccessCodes": { "type": "boolean" },
+        "customPlatformRules": { "type": "array" }
       },
       "required": ["id", "platformName"]
     },
@@ -167,24 +198,33 @@
         "id": { "type": "string", "maxLength": 128 },
         "institutionId": { "type": "string", "maxLength": 128 },
         "fullName": { "type": "string", "maxLength": 150 },
+        "name": { "type": "string", "maxLength": 150 },
         "email": { "type": "string", "format": "email", "maxLength": 150 },
         "phone": { "type": "string", "maxLength": 50 },
         "titleOrDesignation": { "type": "string", "maxLength": 150 },
+        "department": { "type": "string", "maxLength": 150 },
         "status": { "type": "string", "enum": ["active", "suspended"] },
-        "createdAt": { "type": "string", "maxLength": 50 }
+        "assignedFacilityIds": { "type": "array" },
+        "isPrimary": { "type": "boolean" },
+        "hasAccessCode": { "type": "boolean" },
+        "approvalCount": { "type": "number" },
+        "lastActive": { "type": "string", "maxLength": 50 },
+        "lastActiveAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "notes": { "type": "string", "maxLength": 1000 }
       },
       "required": ["id", "institutionId", "fullName", "email", "status"]
     },
     "FacilityAssignment": {
       "title": "FacilityAssignment",
-      "description": "Facility-specific personnel authorization assignment linking handler to facility",
+      "description": "Facility-specific personnel authorization assignment linking handler to facility without storing secret hashes",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 180 },
         "institutionId": { "type": "string", "maxLength": 128 },
         "facilityId": { "type": "string", "maxLength": 128 },
         "facilityName": { "type": "string", "maxLength": 200 },
-        "handlerUserId": { "type": "string", "maxLength": 128 },
+        "handlerUserId": { "type": "string", "maxLength": 180 },
         "handlerName": { "type": "string", "maxLength": 150 },
         "handlerEmail": { "type": "string", "format": "email", "maxLength": 150 },
         "assignmentRole": { "type": "string", "enum": ["primary", "backup"] },
@@ -192,9 +232,59 @@
         "assignedAt": { "type": "string", "maxLength": 50 },
         "assignedBy": { "type": "string", "maxLength": 150 },
         "accessCodeConfigured": { "type": "boolean" },
-        "accessCodeHash": { "type": "string", "maxLength": 128 }
+        "notes": { "type": "string", "maxLength": 1000 }
       },
       "required": ["id", "institutionId", "facilityId", "handlerUserId", "assignmentRole", "assignmentStatus"]
+    },
+    "FacilityCodeToken": {
+      "title": "FacilityCodeToken",
+      "description": "Non-enumerable SHA-256 verification token mapping a hashed facility access code to its facility",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "facilityId": { "type": "string", "maxLength": 128 },
+        "institutionId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 50 },
+        "updatedBy": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["id", "facilityId", "institutionId", "updatedAt", "updatedBy"]
+    },
+    "FacilityAccessPermission": {
+      "title": "FacilityAccessPermission",
+      "description": "Delegated or access-code-unlocked permission granting a school admin/handler authority on another facility in the same school",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 180 },
+        "institutionId": { "type": "string", "maxLength": 128 },
+        "facilityId": { "type": "string", "maxLength": 128 },
+        "facilityName": { "type": "string", "maxLength": 200 },
+        "granteeUid": { "type": "string", "maxLength": 128 },
+        "granteeEmail": { "type": "string", "format": "email", "maxLength": 150 },
+        "granteeName": { "type": "string", "maxLength": 150 },
+        "grantType": { "type": "string", "enum": ["access_code_unlock", "handler_permission"] },
+        "grantedByEmail": { "type": "string", "format": "email", "maxLength": 150 },
+        "grantedByName": { "type": "string", "maxLength": 150 },
+        "proofTokenHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "institutionId", "facilityId", "granteeEmail", "grantType", "grantedByEmail", "status"]
+    },
+    "FacilityAccessIndex": {
+      "title": "FacilityAccessIndex",
+      "description": "Server-validated per-email index of authorized facility IDs for scoped Firestore list queries",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 180 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "institutionId": { "type": "string", "maxLength": 128 },
+        "facilityIds": { "type": "array" },
+        "lastModifiedFacilityId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "enum": ["grant", "revoke"] },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "email", "institutionId", "facilityIds", "lastModifiedFacilityId", "action", "updatedAt"]
     },
     "FacilityApprovalLog": {
       "title": "FacilityApprovalLog",
@@ -205,18 +295,20 @@
         "institutionId": { "type": "string", "maxLength": 128 },
         "facilityId": { "type": "string", "maxLength": 128 },
         "facilityName": { "type": "string", "maxLength": 200 },
-        "handlerUserId": { "type": "string", "maxLength": 128 },
+        "handlerUserId": { "type": "string", "maxLength": 180 },
         "handlerName": { "type": "string", "maxLength": 150 },
-        "handlerRole": { "type": "string", "enum": ["primary", "backup"] },
+        "handlerRole": { "type": "string", "enum": ["primary", "backup", "permitted"] },
         "bookingId": { "type": "string", "maxLength": 128 },
         "bookingReference": { "type": "string", "maxLength": 64 },
         "eventName": { "type": "string", "maxLength": 200 },
         "requesterName": { "type": "string", "maxLength": 150 },
+        "requesterOrg": { "type": "string", "maxLength": 200 },
         "decision": { "type": "string", "maxLength": 50 },
         "reason": { "type": "string", "maxLength": 1000 },
         "timestamp": { "type": "string", "maxLength": 50 },
         "formattedTime": { "type": "string", "maxLength": 50 },
-        "formattedDate": { "type": "string", "maxLength": 50 }
+        "formattedDate": { "type": "string", "maxLength": 50 },
+        "ipAddress": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "institutionId", "facilityId", "handlerUserId", "decision", "timestamp"]
     }
@@ -232,7 +324,11 @@
     },
     "/bookings/{bookingId}": {
       "schema": "BookingRequest",
-      "description": "Facility reservation requests with review states and permits"
+      "description": "Facility reservation requests strictly isolated to requester and authorized facility handlers"
+    },
+    "/facilityBusySlots/{slotId}": {
+      "schema": "FacilityBusySlot",
+      "description": "Anonymized approved availability windows with zero requester PII"
     },
     "/institutionalRegistrations/{registrationId}": {
       "schema": "InstitutionalRegistration",
@@ -256,7 +352,19 @@
     },
     "/facilityAssignments/{assignmentId}": {
       "schema": "FacilityAssignment",
-      "description": "Role-specific facility handler assignments"
+      "description": "Role-specific facility handler assignments without secret hashes"
+    },
+    "/facilityCodeTokens/{tokenHash}": {
+      "schema": "FacilityCodeToken",
+      "description": "Non-enumerable SHA-256 facility access code verification tokens"
+    },
+    "/facilityPermissions/{permissionId}": {
+      "schema": "FacilityAccessPermission",
+      "description": "Delegated handler permissions and code-unlock facility access records"
+    },
+    "/facilityAccessIndex/{emailLower}": {
+      "schema": "FacilityAccessIndex",
+      "description": "Per-user index of authorized facility IDs for secure Firestore list queries"
     },
     "/facilityApprovalLogs/{logId}": {
       "schema": "FacilityApprovalLog",

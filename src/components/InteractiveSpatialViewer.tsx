@@ -37,7 +37,7 @@ interface SpatialRoom {
 }
 
 export const InteractiveSpatialViewer: React.FC = () => {
-  const { allFacilities, setSelectedFacility, setActiveView, setCurrentRole, currentInstitution } = useApp();
+  const { allFacilities, setSelectedFacility, setActiveView, setCurrentRole, currentInstitution, isLoggedIn } = useApp();
   
   const [selectedFloor, setSelectedFloor] = useState<1 | 2 | 3>(2);
   const [is3DMode, setIs3DMode] = useState<boolean>(true);
@@ -226,7 +226,7 @@ export const InteractiveSpatialViewer: React.FC = () => {
   const handleBookRoom = (room: SpatialRoom) => {
     const facilityToSelect = allFacilities.find((f) => f.id === room.id) || allFacilities[0] || null;
     setSelectedFacility(facilityToSelect);
-    setCurrentRole('student');
+    if (!isLoggedIn) setCurrentRole('student');
     setActiveView('new-booking');
   };
 

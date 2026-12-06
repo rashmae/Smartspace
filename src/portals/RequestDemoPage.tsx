@@ -14,6 +14,8 @@ import {
   Calendar,
   ShieldCheck,
   Clock,
+  PlayCircle,
+  Download,
 } from 'lucide-react';
 
 const REQUEST_DEMO_CONSENT_TEXT =
@@ -231,6 +233,40 @@ export const RequestDemoPage: React.FC = () => {
                   <p className="text-xs text-slate-600 leading-relaxed">
                     We walk through approval routing, QR gate pass inspection, and space utilization reporting.
                   </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                      <PlayCircle className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
+                      <span>Recorded Website Walkthrough</span>
+                    </div>
+                    <a
+                      href="/smartspace-demo.mp4"
+                      download="SmartSpace-Demo-Walkthrough.mp4"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0077C8] hover:underline"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Download MP4</span>
+                    </a>
+                  </div>
+                  <video
+                    src="/smartspace-demo.mp4"
+                    poster="/smartspace-og.png"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full aspect-video rounded-xl border border-slate-200 bg-slate-950"
+                  >
+                    <track
+                      kind="captions"
+                      src="/smartspace-demo.vtt"
+                      srcLang="en"
+                      label="English captions"
+                      default
+                    />
+                    Your browser does not support MP4 playback. Download the walkthrough video above.
+                  </video>
                 </div>
               </div>
             </div>

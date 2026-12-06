@@ -8,50 +8,41 @@ import {
   PlusCircle, 
   Users, 
   CheckCircle2, 
-  Clock, 
   Search, 
-  ExternalLink, 
   Settings, 
   Mail, 
   MapPin, 
   Sparkles,
-  BarChart3,
-  Server,
   Activity,
   Layers,
-  ArrowRight,
   X,
-  FileCheck2,
   CalendarCheck2,
   ShieldAlert,
   Globe,
   Lock,
-  UserCheck,
-  UserX,
-  Palette,
-  Bell,
   Sliders,
-  Check,
   RefreshCw,
-  LogOut,
-  SlidersHorizontal,
   Bot,
   Send,
-  Cpu
+  Trash2,
+  Plus,
 } from 'lucide-react';
-import { formatDateTime12Hour, formatTimeOnly12Hour } from '../utils/timeFormat';
+import { formatDateTime12Hour } from '../utils/timeFormat';
 import { AIWorkflowBuilderPanel } from './AIWorkflowBuilderPanel';
 import { ReservationCalendar } from './ReservationCalendar';
+import { WorkspaceBackgroundCustomizer } from './WorkspaceBackgroundCustomizer';
 
 export type SuperAdminSectionId =
   | 'institutions'
   | 'calendar'
+  | 'onboarding'
+  | 'users-security'
+  | 'platform-settings'
+  | 'ai-automation'
   | 'pending-registrations'
   | 'demo-inquiries'
   | 'login-security'
-  | 'user-management'
-  | 'platform-settings'
-  | 'ai-automation';
+  | 'user-management';
 
 export interface SuperAdminViewProps {
   activeSection?: SuperAdminSectionId;
@@ -99,11 +90,35 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   } = useApp();
 
   const [internalSection, setInternalSection] = useState<SuperAdminSectionId>('institutions');
-  const adminSection = activeSection ?? internalSection;
+  const rawSection = activeSection ?? internalSection;
+  const adminSection =
+    rawSection === 'pending-registrations' || rawSection === 'demo-inquiries'
+      ? 'onboarding'
+      : rawSection === 'login-security' || rawSection === 'user-management'
+      ? 'users-security'
+      : rawSection;
+
   const setAdminSection = (section: SuperAdminSectionId) => {
     setInternalSection(section);
     onSectionChange?.(section);
   };
+
+  const [onboardingSubTab, setOnboardingSubTab] = useState<'registrations' | 'demos'>(
+    rawSection === 'demo-inquiries' ? 'demos' : 'registrations'
+  );
+  const [usersSecuritySubTab, setUsersSecuritySubTab] = useState<'users' | 'security'>(
+    rawSection === 'login-security' ? 'security' : 'users'
+  );
+
+  useEffect(() => {
+    if (rawSection === 'demo-inquiries') setOnboardingSubTab('demos');
+    else if (rawSection === 'pending-registrations') setOnboardingSubTab('registrations');
+    else if (rawSection === 'login-security') setUsersSecuritySubTab('security');
+    else if (rawSection === 'user-management') setUsersSecuritySubTab('users');
+  }, [rawSection]);
+
+  const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
+  const [declineReasonInput, setDeclineReasonInput] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -151,13 +166,39 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   const [allowExternal, setAllowExternal] = useState(true);
   const [policy, setPolicy] = useState<'internal_only' | 'external_allowed' | 'approval_required'>('approval_required');
 
-  // Platform Customization Form state
+  // Platform Customization & Rules Form state
   const [customPlatformName, setCustomPlatformName] = useState(platformSettings.platformName);
   const [customTagline, setCustomTagline] = useState(platformSettings.platformTagline);
   const [customAnnouncement, setCustomAnnouncement] = useState(platformSettings.globalAnnouncement);
+  const [customAnnouncementActive, setCustomAnnouncementActive] = useState(Boolean(platformSettings.announcementActive));
   const [customAllowCrossUniv, setCustomAllowCrossUniv] = useState(platformSettings.allowCrossUniversityDiscovery);
   const [customMaxAdvanceDays, setCustomMaxAdvanceDays] = useState(platformSettings.defaultAdvanceBookingDays);
   const [customAutoConflict, setCustomAutoConflict] = useState(platformSettings.autoConflictDetection);
+  const [customRequireEmailVerify, setCustomRequireEmailVerify] = useState(platformSettings.requireInstitutionalEmailVerification);
+  const [customMaxDurationHours, setCustomMaxDurationHours] = useState(platformSettings.maxBookingDurationHours ?? 8);
+  const [customMinLeadHours, setCustomMinLeadHours] = useState(platformSettings.minLeadTimeHours ?? 2);
+  const [customMaxPendingPerUser, setCustomMaxPendingPerUser] = useState(platformSettings.maxPendingBookingsPerUser ?? 5);
+  const [customRequireExtApproval, setCustomRequireExtApproval] = useState(platformSettings.requireExternalBookingApproval ?? true);
+  const [customEnforceAccessCodes, setCustomEnforceAccessCodes] = useState(platformSettings.enforceFacilityAccessCodes ?? true);
+  const [customRulesList, setCustomRulesList] = useState<string[]>(platformSettings.customPlatformRules || []);
+  const [newRuleInput, setNewRuleInput] = useState('');
+
+  useEffect(() => {
+    setCustomPlatformName(platformSettings.platformName);
+    setCustomTagline(platformSettings.platformTagline);
+    setCustomAnnouncement(platformSettings.globalAnnouncement);
+    setCustomAnnouncementActive(Boolean(platformSettings.announcementActive));
+    setCustomAllowCrossUniv(platformSettings.allowCrossUniversityDiscovery);
+    setCustomMaxAdvanceDays(platformSettings.defaultAdvanceBookingDays);
+    setCustomAutoConflict(platformSettings.autoConflictDetection);
+    setCustomRequireEmailVerify(platformSettings.requireInstitutionalEmailVerification);
+    setCustomMaxDurationHours(platformSettings.maxBookingDurationHours ?? 8);
+    setCustomMinLeadHours(platformSettings.minLeadTimeHours ?? 2);
+    setCustomMaxPendingPerUser(platformSettings.maxPendingBookingsPerUser ?? 5);
+    setCustomRequireExtApproval(platformSettings.requireExternalBookingApproval ?? true);
+    setCustomEnforceAccessCodes(platformSettings.enforceFacilityAccessCodes ?? true);
+    setCustomRulesList(platformSettings.customPlatformRules || []);
+  }, [platformSettings]);
 
   // Platform metrics
   const totalUniversities = allInstitutions.length;
@@ -225,10 +266,10 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
   };
 
   useEffect(() => {
-    if (adminSection === 'login-security') {
+    if (adminSection === 'users-security' && usersSecuritySubTab === 'security') {
       fetchSecurityActivities();
     }
-  }, [adminSection]);
+  }, [adminSection, usersSecuritySubTab]);
 
   const handleRevokeSession = async (activityId: string) => {
     try {
@@ -370,10 +411,29 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
       platformName: customPlatformName.trim() || 'SmartSpace',
       platformTagline: customTagline.trim(),
       globalAnnouncement: customAnnouncement.trim(),
+      announcementActive: customAnnouncementActive,
       allowCrossUniversityDiscovery: customAllowCrossUniv,
-      defaultAdvanceBookingDays: Number(customMaxAdvanceDays),
+      defaultAdvanceBookingDays: Math.max(1, Math.min(365, Number(customMaxAdvanceDays) || 30)),
       autoConflictDetection: customAutoConflict,
+      requireInstitutionalEmailVerification: customRequireEmailVerify,
+      maxBookingDurationHours: Math.max(1, Math.min(24, Number(customMaxDurationHours) || 8)),
+      minLeadTimeHours: Math.max(0, Math.min(72, Number(customMinLeadHours) || 0)),
+      maxPendingBookingsPerUser: Math.max(1, Math.min(20, Number(customMaxPendingPerUser) || 5)),
+      requireExternalBookingApproval: customRequireExtApproval,
+      enforceFacilityAccessCodes: customEnforceAccessCodes,
+      customPlatformRules: customRulesList.map((r) => r.trim()).filter(Boolean).slice(0, 20),
     });
+  };
+
+  const handleAddPlatformRule = () => {
+    const trimmed = newRuleInput.trim();
+    if (!trimmed) return;
+    if (customRulesList.length >= 20) {
+      addToast('warning', 'Rule Limit Reached', 'You can add up to 20 custom platform rules.');
+      return;
+    }
+    setCustomRulesList((prev) => [...prev, trimmed]);
+    setNewRuleInput('');
   };
 
   const handleSwitchToUniversity = (instId: string, roleToAssume: 'university_admin' | 'student') => {
@@ -407,7 +467,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               onClick={() => setShowAddModal(true)}
               className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg transition-all flex items-center gap-2 cursor-pointer active:scale-98"
@@ -415,59 +475,53 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
               <PlusCircle className="w-4 h-4" />
               <span>Enroll University</span>
             </button>
-            <div className="text-xs text-slate-400 flex items-center gap-2 pl-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Platform Multi-Tenant Network: Healthy · Firestore Cloud Storage: Connected</span>
-            </div>
           </div>
         </div>
-
-        {/* Backdrop Graphic */}
-        <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
       </div>
 
       {/* Platform Network KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Subscribed Institutions</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Universities</span>
             <Building2 className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">{totalUniversities}</div>
-          <p className="text-[11px] text-slate-500">Public & private universities</p>
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{totalUniversities}</div>
+          <p className="text-[11px] text-slate-500">Active schools</p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Total Active Spaces</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Active Spaces</span>
             <Layers className="w-4 h-4 text-indigo-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">{totalFacilities}</div>
-          <p className="text-[11px] text-slate-500">Across all participating campuses</p>
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{totalFacilities}</div>
+          <p className="text-[11px] text-slate-500">Across all campuses</p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Platform Bookings</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Bookings</span>
             <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900">{totalBookingsCount}</div>
-          <p className="text-[11px] text-slate-500">{approvedBookingsCount} confirmed permits</p>
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{totalBookingsCount}</div>
+          <p className="text-[11px] text-slate-500">{approvedBookingsCount} approved</p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold uppercase tracking-wider">Security State</span>
+            <span className="text-xs font-bold uppercase tracking-wider">Security</span>
             <Lock className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-emerald-600">Strict</div>
-          <p className="text-[11px] text-slate-500">{securitySummary.activeSessionsCount} active sessions</p>
+          <div className="text-2xl sm:text-3xl font-black text-emerald-600">Active</div>
+          <p className="text-[11px] text-slate-500 tabular-nums">{securitySummary.activeSessionsCount} live session(s)</p>
         </div>
       </div>
 
       {/* Super Admin Section Navigation Bar */}
       <div className="flex border-b border-slate-200 gap-1 overflow-x-auto no-scrollbar">
         <button
+          type="button"
           onClick={() => setAdminSection('institutions')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
             adminSection === 'institutions'
@@ -480,6 +534,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => setAdminSection('calendar')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
             adminSection === 'calendar'
@@ -492,51 +547,16 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </button>
 
         <button
-          onClick={() => setAdminSection('login-security')}
+          type="button"
+          onClick={() => setAdminSection('onboarding')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-            adminSection === 'login-security'
-              ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Lock className="w-4 h-4 text-indigo-600" />
-          <span>Login Activity & Security</span>
-        </button>
-
-        <button
-          onClick={() => setAdminSection('user-management')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-            adminSection === 'user-management'
-              ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Users className="w-4 h-4 text-indigo-600" />
-          <span>User & Role Governance ({registeredUsers.length})</span>
-        </button>
-
-        <button
-          onClick={() => setAdminSection('platform-settings')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-            adminSection === 'platform-settings'
-              ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Sliders className="w-4 h-4 text-indigo-600" />
-          <span>Platform Customization</span>
-        </button>
-
-        <button
-          onClick={() => setAdminSection('pending-registrations')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-            adminSection === 'pending-registrations'
+            adminSection === 'onboarding'
               ? 'border-purple-600 text-purple-700 bg-white rounded-t-lg'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           <ShieldAlert className="w-4 h-4 text-purple-600" />
-          <span>Registration Queue</span>
+          <span>Onboarding &amp; Demos</span>
           {institutionalRegistrations.filter((r) => r.status === 'pending').length > 0 && (
             <span className="ml-1 px-1.5 py-0.2 rounded-full bg-purple-600 text-white text-[10px] font-black">
               {institutionalRegistrations.filter((r) => r.status === 'pending').length}
@@ -545,18 +565,20 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </button>
 
         <button
-          onClick={() => setAdminSection('demo-inquiries')}
+          type="button"
+          onClick={() => setAdminSection('users-security')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-            adminSection === 'demo-inquiries'
+            adminSection === 'users-security'
               ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <Mail className="w-4 h-4" />
-          <span>Demo Inquiries ({demoRequests.length})</span>
+          <Users className="w-4 h-4 text-indigo-600" />
+          <span>Users &amp; Security ({registeredUsers.length})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setAdminSection('ai-automation')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
             adminSection === 'ai-automation'
@@ -565,12 +587,20 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
           }`}
         >
           <Bot className="w-4 h-4 text-indigo-600" />
-          <span>AI Automation & Dispatch</span>
-          {aiAutomationJobs.filter((j) => j.status === 'requires_human_approval').length > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
-              {aiAutomationJobs.filter((j) => j.status === 'requires_human_approval').length} Review
-            </span>
-          )}
+          <span>Automation &amp; Email</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminSection('platform-settings')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            adminSection === 'platform-settings'
+              ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Sliders className="w-4 h-4 text-indigo-600" />
+          <span>Rules &amp; Settings</span>
         </button>
       </div>
         </>
@@ -592,638 +622,831 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         />
       )}
 
-      {/* SECTION: LOGIN ACTIVITY & SECURITY MONITORING */}
-      {adminSection === 'login-security' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-5 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Lock className="w-5 h-5 text-indigo-600" />
-                <span>Login Activity & Security Event Audit</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Real-time monitoring of portal logins, authentication attempts, IP addresses, and active sessions.
-              </p>
-            </div>
-
-            <button
-              onClick={fetchSecurityActivities}
-              disabled={securityLoading}
-              className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${securityLoading ? 'animate-spin' : ''}`} />
-              <span>Refresh Log</span>
-            </button>
-          </div>
-
-          {/* Security Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Security Architecture</span>
-              <div className="text-sm font-bold text-slate-800">Firebase Auth &amp; Firestore Rules</div>
-              <p className="text-[11px] text-slate-500">Verified Google sign-in and Firestore role authorization.</p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Cloud Storage</span>
-              <div className="text-sm font-bold text-indigo-700">Google Cloud Firestore</div>
-              <p className="text-[11px] text-slate-500">Active real-time persistence and deployed rules.</p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Active User Sessions</span>
-              <div className="text-sm font-bold text-emerald-600">
-                {securitySummary.activeSessionsCount} Live Session(s)
-              </div>
-              <p className="text-[11px] text-slate-500">Across university admin and end-user portals.</p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Audit Trail Integrity</span>
-              <div className="text-sm font-bold text-indigo-600">{securityActivities.length} Security Events</div>
-              <p className="text-[11px] text-slate-500">Timestamped in standard 12-hour AM/PM format.</p>
-            </div>
-          </div>
-
-          {/* Filter Toolbar */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Filter by account email, IP address, or university..."
-                value={securitySearch}
-                onChange={(e) => setSecuritySearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
-            </div>
-
-            <select
-              value={securityFilterRole}
-              onChange={(e) => setSecurityFilterRole(e.target.value)}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">All Roles</option>
-              <option value="super_admin">Super Admin</option>
-              <option value="university_admin">University Admin</option>
-              <option value="faculty">Faculty</option>
-              <option value="student">Student</option>
-            </select>
-
-            <select
-              value={securityFilterStatus}
-              onChange={(e) => setSecurityFilterStatus(e.target.value)}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">All Statuses</option>
-              <option value="success">Successful Login</option>
-              <option value="failed">Failed Attempt</option>
-            </select>
-          </div>
-
-          {/* Activity Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4">Account / Email</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">University / Campus</th>
-                  <th className="py-3 px-4">Timestamp (12-Hour)</th>
-                  <th className="py-3 px-4">Status & Event</th>
-                  <th className="py-3 px-4">IP Address</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredSecurityActivities.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-8 text-slate-400">
-                      No security events matched the filter criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredSecurityActivities.map((act) => (
-                    <tr key={act.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-medium text-slate-900">
-                        {act.accountEmail}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="capitalize px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
-                          {act.role.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-slate-600">
-                        {act.institutionName || 'Platform Root'}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-slate-800 font-medium">
-                        {act.formattedDate} · <span className="font-bold text-indigo-700">{act.formattedTime}</span>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {act.status === 'success' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            {act.eventType}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">
-                            <ShieldAlert className="w-3 h-3 text-red-600" />
-                            {act.eventType}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500">
-                        {act.ipAddress}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        {act.sessionActive ? (
-                          <button
-                            onClick={() => handleRevokeSession(act.id)}
-                            className="px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px] border border-red-200 transition-colors cursor-pointer"
-                          >
-                            Revoke Session
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">Inactive</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* SECTION: USER & ROLE MANAGEMENT */}
-      {adminSection === 'user-management' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-5 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-indigo-600" />
-                <span>User & Role Governance</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Activate, suspend, or update institutional member accounts across all participating universities.
-              </p>
-            </div>
-            <span className="text-xs font-semibold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full border border-indigo-200">
-              Total End Users: {registeredUsers.length}
-            </span>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search user by name, email, department..."
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
-            </div>
-
-            <select
-              value={userInstFilter}
-              onChange={(e) => setUserInstFilter(e.target.value)}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">All Universities</option>
-              {allInstitutions.map((i) => (
-                <option key={i.id} value={i.id}>{i.shortName} - {i.name}</option>
-              ))}
-            </select>
-
-            <select
-              value={userRoleFilter}
-              onChange={(e) => setUserRoleFilter(e.target.value)}
-              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">All Roles</option>
-              <option value="student">Student / Org Officer</option>
-              <option value="faculty">Faculty Member</option>
-            </select>
-          </div>
-
-          {/* Users Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4">Full Name</th>
-                  <th className="py-3 px-4">Institutional Email</th>
-                  <th className="py-3 px-4">Campus / Institution</th>
-                  <th className="py-3 px-4">Department / Org</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Account Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-8 text-slate-400">
-                      No user accounts found matching the criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredUsers.map((u) => {
-                    const inst = allInstitutions.find((i) => i.id === u.institutionId);
-                    return (
-                      <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 font-bold text-slate-900">
-                          {u.fullName}
-                        </td>
-                        <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
-                          {u.email}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-slate-800">
-                          {inst ? inst.shortName : u.institutionId}
-                        </td>
-                        <td className="py-3 px-4 text-slate-600">
-                          {u.organizationOrDept}
-                        </td>
-                        <td className="py-3 px-4">
-                          <select
-                            value={u.role}
-                            onChange={(e) => updateUserAccountRole(u.id, e.target.value as UserRole)}
-                            className="px-2 py-1 text-[11px] font-semibold bg-white border border-slate-200 rounded"
-                          >
-                            <option value="student">Student</option>
-                            <option value="faculty">Faculty</option>
-                          </select>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            u.status === 'active'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-red-100 text-red-800'
-                          }`}>
-                            {u.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          {u.status === 'active' ? (
-                            <button
-                              onClick={() => updateUserAccountStatus(u.id, 'suspended')}
-                              className="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-[11px] border border-amber-200 transition-colors cursor-pointer"
-                            >
-                              Suspend
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => updateUserAccountStatus(u.id, 'active')}
-                              className="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-[11px] border border-emerald-200 transition-colors cursor-pointer"
-                            >
-                              Activate
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* SECTION: PLATFORM CUSTOMIZATION & SETTINGS */}
-      {adminSection === 'platform-settings' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-6 p-6">
-          <div className="pb-4 border-b border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-indigo-600" />
-              <span>Platform Customization & Scheduling Rules</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Configure platform identity, global announcement banners, and cross-university reservation rules.
-            </p>
-          </div>
-
-          <form onSubmit={handleSavePlatformSettings} className="space-y-6 max-w-2xl">
-            <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                1. Branding & Identity
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label htmlFor="sa-platform-name" className="text-xs font-bold text-slate-700">Platform Name</label>
-                  <input
-                    id="sa-platform-name"
-                    type="text"
-                    value={customPlatformName}
-                    onChange={(e) => setCustomPlatformName(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label htmlFor="sa-platform-tagline" className="text-xs font-bold text-slate-700">Tagline / Motto</label>
-                  <input
-                    id="sa-platform-tagline"
-                    type="text"
-                    value={customTagline}
-                    onChange={(e) => setCustomTagline(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                  />
-                </div>
+      {/* SECTION: UNIFIED USERS & SECURITY */}
+      {adminSection === 'users-security' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-indigo-600" />
+                  <span>Users &amp; Login Security</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Manage campus user roles and review sign-in activity across participating schools.
+                </p>
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="sa-announcement-banner" className="text-xs font-bold text-slate-700">Global Announcement Banner</label>
-                <textarea
-                  id="sa-announcement-banner"
-                  rows={2}
-                  value={customAnnouncement}
-                  onChange={(e) => setCustomAnnouncement(e.target.value)}
-                  placeholder="Displayed across all user portals..."
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4 pt-4 border-t border-slate-100">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                2. Cross-University Booking Governance
-              </h3>
-
-              <div className="space-y-3">
-                <div className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100">
-                  <input
-                    id="sa-allow-cross-univ"
-                    type="checkbox"
-                    checked={customAllowCrossUniv}
-                    onChange={(e) => setCustomAllowCrossUniv(e.target.checked)}
-                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
-                  />
-                  <label htmlFor="sa-allow-cross-univ" className="cursor-pointer flex-1 text-xs font-bold text-slate-800">
-                    Enable Cross-University Facility Discovery
-                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
-                      When enabled, End-Users can view participating university facilities across the platform network.
-                    </span>
-                  </label>
-                </div>
-
-                <div className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100">
-                  <input
-                    id="sa-auto-conflict"
-                    type="checkbox"
-                    checked={customAutoConflict}
-                    onChange={(e) => setCustomAutoConflict(e.target.checked)}
-                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
-                  />
-                  <label htmlFor="sa-auto-conflict" className="cursor-pointer flex-1 text-xs font-bold text-slate-800">
-                    Automated Time Conflict Detection &amp; Overlap Blocking
-                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
-                      Instantly prevents double-booking of facilities on identical dates and time intervals.
-                    </span>
-                  </label>
-                </div>
-
-                <div className="space-y-1 pt-1">
-                  <label htmlFor="sa-advance-days" className="text-xs font-bold text-slate-700">Default Advance Reservation Window (Days)</label>
-                  <input
-                    id="sa-advance-days"
-                    type="number"
-                    min="1"
-                    max="180"
-                    value={customMaxAdvanceDays}
-                    onChange={(e) => setCustomMaxAdvanceDays(Number(e.target.value))}
-                    className="w-48 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100">
-              <button
-                type="submit"
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                Save Platform Configurations
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* SECTION: PENDING INSTITUTIONAL REGISTRATIONS QUEUE */}
-      {adminSection === 'pending-registrations' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-4 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span>Pending Institutional Onboarding Registrations</span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                  {institutionalRegistrations.filter((r) => r.status === 'pending').length} Awaiting Authorization
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Review submitted institutional accounts. Platform administrator authorization is required before a university workspace is activated.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {institutionalRegistrations.length === 0 ? (
-              <div className="text-center py-8 text-xs text-slate-500">
-                No institutional registrations submitted yet.
-              </div>
-            ) : (
-              institutionalRegistrations.map((req) => (
-                <div
-                  key={req.id}
-                  className={`p-5 rounded-2xl border transition-all ${
-                    req.status === 'pending'
-                      ? 'border-purple-200 bg-purple-50/30'
-                      : req.status === 'approved'
-                      ? 'border-emerald-200 bg-emerald-50/20'
-                      : 'border-red-200 bg-red-50/20 opacity-70'
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setUsersSecuritySubTab('users')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    usersSecuritySubTab === 'users'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-slate-900">
-                          {req.institutionName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
-                          {req.institutionType}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            req.status === 'pending'
-                              ? 'bg-amber-100 text-amber-800'
-                              : req.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-red-100 text-red-800'
-                          }`}
-                        >
-                          Status: {req.status}
-                        </span>
-                      </div>
+                  User Accounts ({registeredUsers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUsersSecuritySubTab('security')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    usersSecuritySubTab === 'security'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Login Activity
+                </button>
+              </div>
+            </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600">
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">Contact Person:</span>
-                          <strong>{req.contactPerson}</strong>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">Official Email:</span>
-                          <span>{req.officialEmail}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px]">Contact Number:</span>
-                          <span>{req.contactNumber}</span>
-                        </div>
-                      </div>
-
-                      {req.notes && (
-                        <p className="text-xs text-slate-500 italic bg-white/60 p-2 rounded-lg border border-slate-100">
-                          "{req.notes}"
-                        </p>
-                      )}
-
-                      {req.rejectionReason && (
-                        <p className="text-xs text-red-700 bg-red-50 p-2 rounded-lg border border-red-200">
-                          <strong>Rejection Justification:</strong> {req.rejectionReason}
-                        </p>
-                      )}
-                    </div>
-
-                    {req.status === 'pending' && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => approveInstitutionalRegistration(req.id)}
-                          className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Authorize & Activate Workspace</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const reason = prompt('Please provide reason for declining this institutional registration:');
-                            if (reason) rejectInstitutionalRegistration(req.id, reason);
-                          }}
-                          className="px-3 py-2 rounded-xl border border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    )}
+            {usersSecuritySubTab === 'users' && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search by name, email, or department..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                    />
                   </div>
+
+                  <select
+                    value={userInstFilter}
+                    onChange={(e) => setUserInstFilter(e.target.value)}
+                    className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="all">All Universities</option>
+                    {allInstitutions.map((i) => (
+                      <option key={i.id} value={i.id}>{i.shortName} · {i.name}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="all">All Roles</option>
+                    <option value="student">Student / Org Officer</option>
+                    <option value="faculty">Faculty Member</option>
+                  </select>
                 </div>
-              ))
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+                        <th className="py-3 px-4">Full Name</th>
+                        <th className="py-3 px-4">Email</th>
+                        <th className="py-3 px-4">Campus</th>
+                        <th className="py-3 px-4">Organization / Dept</th>
+                        <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="text-center py-8 text-slate-400">
+                            No user accounts found matching your filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((u) => {
+                          const inst = allInstitutions.find((i) => i.id === u.institutionId);
+                          return (
+                            <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3 px-4 font-bold text-slate-900">{u.fullName}</td>
+                              <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">{u.email}</td>
+                              <td className="py-3 px-4 font-medium text-slate-800">
+                                {inst ? inst.shortName : u.institutionId}
+                              </td>
+                              <td className="py-3 px-4 text-slate-600">{u.organizationOrDept}</td>
+                              <td className="py-3 px-4">
+                                <select
+                                  value={u.role}
+                                  onChange={(e) => updateUserAccountRole(u.id, e.target.value as UserRole)}
+                                  className="px-2 py-1 text-[11px] font-semibold bg-white border border-slate-200 rounded"
+                                >
+                                  <option value="student">Student</option>
+                                  <option value="faculty">Faculty</option>
+                                </select>
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                    u.status === 'active'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-red-100 text-red-800'
+                                  }`}
+                                >
+                                  {u.status}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                {u.status === 'active' ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateUserAccountStatus(u.id, 'suspended')}
+                                    className="px-2.5 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-[11px] border border-amber-200 transition-colors cursor-pointer"
+                                  >
+                                    Suspend
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateUserAccountStatus(u.id, 'active')}
+                                    className="px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-[11px] border border-emerald-200 transition-colors cursor-pointer"
+                                  >
+                                    Activate
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {usersSecuritySubTab === 'security' && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Filter by email, IP address, or university..."
+                      value={securitySearch}
+                      onChange={(e) => setSecuritySearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <select
+                    value={securityFilterRole}
+                    onChange={(e) => setSecurityFilterRole(e.target.value)}
+                    className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="all">All Roles</option>
+                    <option value="super_admin">Super Admin</option>
+                    <option value="university_admin">University Admin</option>
+                    <option value="faculty">Faculty</option>
+                    <option value="student">Student</option>
+                  </select>
+
+                  <select
+                    value={securityFilterStatus}
+                    onChange={(e) => setSecurityFilterStatus(e.target.value)}
+                    className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="success">Successful Login</option>
+                    <option value="failed">Failed Attempt</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={fetchSecurityActivities}
+                    disabled={securityLoading}
+                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${securityLoading ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
+                        <th className="py-3 px-4">Account</th>
+                        <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Campus</th>
+                        <th className="py-3 px-4">Time</th>
+                        <th className="py-3 px-4">Event</th>
+                        <th className="py-3 px-4 text-right">Session</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredSecurityActivities.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-8 text-slate-400">
+                            No recent login events match your filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredSecurityActivities.map((act) => (
+                          <tr key={act.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3 px-4 font-medium text-slate-900">{act.accountEmail}</td>
+                            <td className="py-3 px-4">
+                              <span className="capitalize px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
+                                {act.role.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-600">
+                              {act.institutionName || 'Platform'}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-slate-800 font-medium tabular-nums">
+                              {act.formattedDate} · <span className="font-bold text-indigo-700">{act.formattedTime}</span>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {act.status === 'success' ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  {act.eventType}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">
+                                  <ShieldAlert className="w-3 h-3 text-red-600" />
+                                  {act.eventType}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              {act.sessionActive ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeSession(act.id)}
+                                  className="px-2.5 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 font-semibold text-[11px] border border-red-200 transition-colors cursor-pointer"
+                                >
+                                  Revoke
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">Ended</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* SECTION: DEMO INQUIRIES QUEUE */}
-      {adminSection === 'demo-inquiries' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-4 p-6">
-          <div className="pb-4 border-b border-slate-100">
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span>Institutional Demonstration Inquiries</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
-                {demoRequests.length} Received
-              </span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Prospective universities requesting personalized platform presentations.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {demoRequests.map((d) => (
-              <div key={d.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-900 text-sm">{d.institutionName}</span>
-                    {d.institutionType && (
-                      <span className="px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
-                        {d.institutionType}
-                      </span>
-                    )}
-                    <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                      {d.estimatedFacilities}
-                    </span>
-                    {d.aiRecommendedTier && (
-                      <span className="px-2 py-0.5 rounded bg-[#0077C8]/10 text-[#0077C8] text-[10px] font-bold border border-[#0077C8]/20">
-                        {d.aiRecommendedTier}
-                      </span>
-                    )}
-                    {d.aiLeadWarmth && (
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          d.aiLeadWarmth === 'Hot'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : d.aiLeadWarmth === 'Warm'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-200 text-slate-700'
-                        }`}
-                      >
-                        Lead: {d.aiLeadWarmth}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400">Submitted: {d.submittedAt}</span>
-                    <button
-                      type="button"
-                      onClick={() => runConciergeForDemo(d.id)}
-                      className="px-2.5 py-1 rounded-lg bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Sparkles className="w-3 h-3" />
-                      <span>{d.aiTeamSummary ? 'Re-run Concierge AI' : 'Run Concierge AI'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-600">
-                  <div>Contact: <strong>{d.contactName}</strong> ({d.designation})</div>
-                  <div>Email: <strong>{d.contactEmail}</strong></div>
-                  <div>Phone: <strong>{d.contactNumber}</strong></div>
-                </div>
-
-                {d.message && (
-                  <p className="text-[11px] text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200">
-                    "{d.message}"
+      {/* SECTION: PLATFORM RULES, SETTINGS & WORKSPACE APPEARANCE */}
+      {adminSection === 'platform-settings' && (
+        <div className="space-y-5">
+          <form onSubmit={handleSavePlatformSettings} className="space-y-5">
+            {/* Card 1: Booking Rules & Limits */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
+              <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                    <Sliders className="w-5 h-5 text-indigo-600" />
+                    <span>Platform Rules &amp; Booking Governance</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Set clear scheduling limits, conflict checks, and campus access rules applied across the network.
                   </p>
-                )}
+                </div>
+              </div>
 
-                {(d.aiTeamSummary || d.aiEmailDraft) && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-                    {d.aiTeamSummary && (
-                      <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                          Internal Summary (Rash, Karl, Angel, Krisha)
-                        </div>
-                        <p className="text-[11px] text-slate-700 leading-relaxed">{d.aiTeamSummary}</p>
+              {/* Numeric Limits Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="space-y-1">
+                  <label htmlFor="sa-advance-days" className="text-xs font-bold text-slate-700 block">
+                    Advance Booking Window (Days)
+                  </label>
+                  <input
+                    id="sa-advance-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={customMaxAdvanceDays}
+                    onChange={(e) => setCustomMaxAdvanceDays(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+                  />
+                  <span className="text-[11px] text-slate-500 block">How far ahead users can book</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="sa-max-duration" className="text-xs font-bold text-slate-700 block">
+                    Max Hours Per Booking
+                  </label>
+                  <input
+                    id="sa-max-duration"
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={customMaxDurationHours}
+                    onChange={(e) => setCustomMaxDurationHours(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+                  />
+                  <span className="text-[11px] text-slate-500 block">Maximum duration per request</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="sa-min-lead" className="text-xs font-bold text-slate-700 block">
+                    Minimum Lead Time (Hours)
+                  </label>
+                  <input
+                    id="sa-min-lead"
+                    type="number"
+                    min={0}
+                    max={72}
+                    value={customMinLeadHours}
+                    onChange={(e) => setCustomMinLeadHours(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+                  />
+                  <span className="text-[11px] text-slate-500 block">Notice needed before event</span>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="sa-max-pending" className="text-xs font-bold text-slate-700 block">
+                    Max Pending Per User
+                  </label>
+                  <input
+                    id="sa-max-pending"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={customMaxPendingPerUser}
+                    onChange={(e) => setCustomMaxPendingPerUser(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums"
+                  />
+                  <span className="text-[11px] text-slate-500 block">Active unreviewed cap</span>
+                </div>
+              </div>
+
+              {/* Policy Toggles */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customAutoConflict}
+                    onChange={(e) => setCustomAutoConflict(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Block Overlapping Bookings
+                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
+                      Automatically prevents double-booking the same room and time slot.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customAllowCrossUniv}
+                    onChange={(e) => setCustomAllowCrossUniv(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Allow Cross-University Discovery
+                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
+                      Lets users browse partner campus spaces when allowed by host policy.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customRequireExtApproval}
+                    onChange={(e) => setCustomRequireExtApproval(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Require Host Approval for External Users
+                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
+                      External school requests stay pending until the host facility handler approves.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={customEnforceAccessCodes}
+                    onChange={(e) => setCustomEnforceAccessCodes(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Enforce Facility Handler Access Codes
+                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
+                      School admins can only manage another school&apos;s space if permitted or unlocked by code.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer md:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={customRequireEmailVerify}
+                    onChange={(e) => setCustomRequireEmailVerify(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 text-indigo-600 rounded shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800">
+                    Require Verified Institutional Email
+                    <span className="block text-[11px] font-normal text-slate-600 mt-0.5">
+                      Users must sign in with a verified Google account to submit or manage reservations.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              {/* Custom Rule Clauses */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Custom Rules Shown on Reservation Forms ({customRulesList.length}/20)
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Add or remove plain-language rules displayed to every requester before submitting a booking.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={newRuleInput}
+                    onChange={(e) => setNewRuleInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddPlatformRule();
+                      }
+                    }}
+                    placeholder="e.g. Upload dean endorsement for events exceeding 150 attendees."
+                    className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddPlatformRule}
+                    disabled={!newRuleInput.trim()}
+                    className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Rule</span>
+                  </button>
+                </div>
+
+                {customRulesList.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-2">No custom rules configured yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {customRulesList.map((rule, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                      >
+                        <span className="text-[11px] font-bold text-slate-400 tabular-nums w-5 text-center shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          type="text"
+                          value={rule}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCustomRulesList((prev) => prev.map((r, i) => (i === idx ? val : r)));
+                          }}
+                          className="flex-1 text-xs font-medium text-slate-800 bg-transparent focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCustomRulesList((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          aria-label={`Remove rule ${idx + 1}`}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    )}
-                    {d.aiEmailDraft && (
-                      <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#0077C8]">
-                          Draft Institutional Reply (15-Min Pilot Offer)
-                        </div>
-                        <p className="text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">{d.aiEmailDraft}</p>
-                      </div>
-                    )}
+                    ))}
                   </div>
                 )}
               </div>
-            ))}
+
+              {/* Branding & Announcement Banner */}
+              <div className="space-y-4 pt-3 border-t border-slate-100">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Platform Identity &amp; Announcement Banner
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label htmlFor="sa-platform-name" className="text-xs font-bold text-slate-700">Platform Name</label>
+                    <input
+                      id="sa-platform-name"
+                      type="text"
+                      value={customPlatformName}
+                      onChange={(e) => setCustomPlatformName(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="sa-platform-tagline" className="text-xs font-bold text-slate-700">Tagline</label>
+                    <input
+                      id="sa-platform-tagline"
+                      type="text"
+                      value={customTagline}
+                      onChange={(e) => setCustomTagline(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label htmlFor="sa-announcement-banner" className="text-xs font-bold text-slate-700">
+                      Announcement Banner Text
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={customAnnouncementActive}
+                        onChange={(e) => setCustomAnnouncementActive(e.target.checked)}
+                        className="w-3.5 h-3.5 text-indigo-600 rounded"
+                      />
+                      <span>Show banner across portals</span>
+                    </label>
+                  </div>
+                  <textarea
+                    id="sa-announcement-banner"
+                    rows={2}
+                    value={customAnnouncement}
+                    onChange={(e) => setCustomAnnouncement(e.target.value)}
+                    placeholder="Optional notice shown at the top of user and admin dashboards..."
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end">
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  Save Rules &amp; Settings
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {/* Card 2: Super Admin Workspace Background Customization */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <WorkspaceBackgroundCustomizer
+              portalRole="super_admin"
+              userKey={currentUser?.email}
+            />
           </div>
+        </div>
+      )}
+
+      {/* SECTION: UNIFIED ONBOARDING & DEMO INQUIRIES */}
+      {adminSection === 'onboarding' && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden space-y-5 p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-purple-600" />
+                <span>School Onboarding &amp; Demo Inquiries</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Review university registration applications and follow up on pilot demo requests.
+              </p>
+            </div>
+
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setOnboardingSubTab('registrations')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  onboardingSubTab === 'registrations'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                School Applications ({institutionalRegistrations.filter((r) => r.status === 'pending').length} pending)
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnboardingSubTab('demos')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  onboardingSubTab === 'demos'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Demo Inquiries ({demoRequests.length})
+              </button>
+            </div>
+          </div>
+
+          {onboardingSubTab === 'registrations' && (
+            <div className="space-y-4">
+              {institutionalRegistrations.length === 0 ? (
+                <div className="text-center py-8 text-xs text-slate-500">
+                  No institutional applications submitted yet.
+                </div>
+              ) : (
+                institutionalRegistrations.map((req) => (
+                  <div
+                    key={req.id}
+                    className={`p-5 rounded-2xl border transition-all space-y-3 ${
+                      req.status === 'pending'
+                        ? 'border-purple-200 bg-purple-50/30'
+                        : req.status === 'approved'
+                        ? 'border-emerald-200 bg-emerald-50/20'
+                        : 'border-red-200 bg-red-50/20 opacity-75'
+                    }`}
+                  >
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-bold text-slate-900">
+                            {req.institutionName}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
+                            {req.institutionType}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              req.status === 'pending'
+                                ? 'bg-amber-100 text-amber-800'
+                                : req.status === 'approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600">
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">Contact Person</span>
+                            <strong>{req.contactPerson}</strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">Official Email</span>
+                            <span>{req.officialEmail}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">Contact Number</span>
+                            <span>{req.contactNumber}</span>
+                          </div>
+                        </div>
+
+                        {req.rejectionReason && (
+                          <p className="text-xs text-red-700 bg-red-50 p-2 rounded-lg border border-red-200">
+                            <strong>Decline Reason:</strong> {req.rejectionReason}
+                          </p>
+                        )}
+                      </div>
+
+                      {req.status === 'pending' && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => approveInstitutionalRegistration(req.id)}
+                            className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            <span>Approve &amp; Activate</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeclineTargetId(req.id);
+                              setDeclineReasonInput('');
+                            }}
+                            className="px-3 py-2 rounded-xl border border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {declineTargetId === req.id && (
+                      <div className="pt-3 border-t border-purple-200/70 flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={declineReasonInput}
+                          onChange={(e) => setDeclineReasonInput(e.target.value)}
+                          placeholder="Enter brief reason for declining this application..."
+                          className="flex-1 px-3 py-2 text-xs bg-white border border-red-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={!declineReasonInput.trim()}
+                            onClick={() => {
+                              rejectInstitutionalRegistration(req.id, declineReasonInput.trim());
+                              setDeclineTargetId(null);
+                              setDeclineReasonInput('');
+                            }}
+                            className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                          >
+                            Confirm Decline
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeclineTargetId(null)}
+                            className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-semibold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {onboardingSubTab === 'demos' && (
+            <div className="space-y-3">
+              {demoRequests.length === 0 ? (
+                <div className="text-center py-8 text-xs text-slate-500">
+                  No pilot demo inquiries received yet.
+                </div>
+              ) : (
+                demoRequests.map((d) => (
+                  <div key={d.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900 text-sm">{d.institutionName}</span>
+                        {d.institutionType && (
+                          <span className="px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
+                            {d.institutionType}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                          {d.estimatedFacilities}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-slate-400">Submitted: {d.submittedAt}</span>
+                        <button
+                          type="button"
+                          onClick={() => runConciergeForDemo(d.id)}
+                          className="px-2.5 py-1 rounded-lg bg-[#0077C8] hover:bg-[#0060a3] text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>{d.aiTeamSummary ? 'Update Draft Reply' : 'Draft Reply'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-600">
+                      <div>Contact: <strong>{d.contactName}</strong> ({d.designation})</div>
+                      <div>Email: <strong>{d.contactEmail}</strong></div>
+                      <div>Phone: <strong>{d.contactNumber}</strong></div>
+                    </div>
+
+                    {d.message && (
+                      <p className="text-[11px] text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200">
+                        &ldquo;{d.message}&rdquo;
+                      </p>
+                    )}
+
+                    {(d.aiTeamSummary || d.aiEmailDraft) && (
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+                        {d.aiTeamSummary && (
+                          <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                              Summary
+                            </div>
+                            <p className="text-[11px] text-slate-700 leading-relaxed">{d.aiTeamSummary}</p>
+                          </div>
+                        )}
+                        {d.aiEmailDraft && (
+                          <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-1">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#0077C8]">
+                              Draft Reply
+                            </div>
+                            <p className="text-[11px] text-slate-700 whitespace-pre-line leading-relaxed">{d.aiEmailDraft}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1371,46 +1594,36 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
         </div>
       )}
 
-      {/* SECTION: AGENTIC AI AUTOMATION & EMAIL DISPATCH MONITOR */}
+      {/* SECTION: AUTOMATION & EMAIL DISPATCH MONITOR */}
       {adminSection === 'ai-automation' && (
         <div className="space-y-6">
-          {/* Executive Overview Card */}
-          <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl relative overflow-hidden">
-            <div className="relative z-10 max-w-3xl space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-semibold border border-indigo-400/30">
-                <Bot className="w-4 h-4 text-indigo-400" />
-                <span>Gemini 4 Workflow Engine &amp; Opal Webhook Bridge</span>
-              </div>
-              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
-                AI Workflow Builder, Automation Queue &amp; Dispatch
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Bot className="w-5 h-5 text-indigo-600" />
+                <span>Automation &amp; Email Alerts</span>
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Express + Firebase Firestore backend with server-side Gemini prompt chaining, Google Opal JSON export &amp; inbound webhook receiver, and 12-hour AM/PM governance workflows.
+              <p className="text-xs text-slate-500">
+                Manage automated workflows, review items waiting for approval, and check email delivery status.
               </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-3">
-                <button
-                  onClick={async () => {
-                    setIsGeneratingAiSummary(true);
-                    const res = await triggerManualAIAnalysis();
-                    setIsGeneratingAiSummary(false);
-                    if (res.summary) {
-                      setAiAnalysisResult(res.summary);
-                    }
-                  }}
-                  disabled={isGeneratingAiSummary}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-98 disabled:opacity-60"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>{isGeneratingAiSummary ? 'Analyzing with Gemini...' : 'Run Real-time AI Venue Diagnostics'}</span>
-                </button>
-
-                <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Private BCC Dispatch: Active (5 Provisioned Super Admins)</span>
-                </div>
-              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setIsGeneratingAiSummary(true);
+                const res = await triggerManualAIAnalysis();
+                setIsGeneratingAiSummary(false);
+                if (res.summary) {
+                  setAiAnalysisResult(res.summary);
+                }
+              }}
+              disabled={isGeneratingAiSummary}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60 shrink-0 self-start sm:self-auto"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{isGeneratingAiSummary ? 'Generating Summary...' : 'Run Network Summary'}</span>
+            </button>
           </div>
 
           {/* Live AI Analysis Banner if generated */}

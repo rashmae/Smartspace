@@ -6,6 +6,9 @@ import {
   signOutFromFirebase,
   formatFirebaseAuthError,
   consumeGoogleRedirectResult,
+  ensureFirestoreNetwork,
+  markFirestoreOfflineState,
+  canReachFirestoreRest,
 } from '../lib/firebase';
 import {
   UserRole,
@@ -24,6 +27,8 @@ import {
   FacilityHandler,
   FacilityAssignment,
   FacilityApprovalLog,
+  FacilityBusySlot,
+  FacilityAccessPermission,
   VerifiedFacilitySession,
   HandlerApprovalVerificationRequest,
   AIAutomationJob,
@@ -54,6 +59,7 @@ import {
   getBookingsFromCloud,
   saveBookingToCloud,
   deleteBookingFromCloud,
+  getFacilityBusySlotsFromCloud,
   getRegistrationsFromCloud,
   saveRegistrationToCloud,
   getDemoRequestsFromCloud,
@@ -70,6 +76,12 @@ import {
   getFacilityAssignmentsFromCloud,
   saveFacilityAssignmentToCloud,
   deleteFacilityAssignmentFromCloud,
+  getFacilityPermissionsFromCloud,
+  saveFacilityPermissionToCloud,
+  syncFacilityAccessIndexDelta,
+  ensureFacilityAccessIndexSynced,
+  saveFacilityCodeTokenToCloud,
+  verifyFacilityCodeTokenInCloud,
   getFacilityApprovalLogsFromCloud,
   saveFacilityApprovalLogToCloud,
   getAIWorkflowsFromCloud,
@@ -79,8 +91,11 @@ import {
   getEmailDeliveryRecordsFromCloud,
   saveEmailDeliveryRecordsToCloud,
   checkSuperAdminCloudAccess,
+  isBootstrappedSuperAdminEmail,
   getUserAccountProfileFromCloud,
   getFacilityHandlerProfileFromCloud,
+  getDeterministicAssignmentId,
+  getDeterministicPermissionId,
 } from '../lib/firestoreService';
 
 import {
@@ -89,6 +104,17 @@ import {
   sanitizeCsvCell,
   validateBookingFields,
 } from '../utils/securityValidation';
+
+async function computeFacilityCodeTokenHash(facilityId: string, code: string): Promise<string> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    throw new Error('Secure Web Crypto hashing is required to configure or verify facility access codes.');
+  }
+  const normalized = `smartspace_fac_code:${facilityId}:${code.trim()}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 async function hashAccessCodeClient(assignmentId: string, code: string): Promise<string> {
   if (typeof crypto === 'undefined' || !crypto.subtle) {
@@ -279,14 +305,20 @@ interface AppContextType {
   // Facilities & Management
   allFacilities: Facility[];
   institutionFacilities: Facility[];
+  handledFacilities: Facility[];
+  lockedFacilities: Facility[];
+  authorizedFacilityIds: string[];
+  hasFacilityAuthority: (facilityId: string) => boolean;
   addFacility: (facility: Omit<Facility, 'id'>) => { success: boolean; facility?: Facility; error?: string };
   updateFacility: (id: string, updates: Partial<Facility>) => void;
   deleteFacility: (id: string) => void;
 
-  // Bookings
+  // Bookings & Availability
   allBookings: BookingRequest[];
   institutionBookings: BookingRequest[];
+  handledBookings: BookingRequest[];
   userBookings: BookingRequest[];
+  facilityBusySlots: FacilityBusySlot[];
   checkTimeConflict: (
     facilityId: string,
     date: string,
@@ -402,6 +434,21 @@ interface AppContextType {
   approveBookingAsHandler: (params: { bookingId: string; facilityId: string; notes?: string }) => Promise<{ success: boolean; error?: string }>;
   rejectBookingAsHandler: (params: { bookingId: string; facilityId: string; reason: string }) => Promise<{ success: boolean; error?: string }>;
   checkHandlerFacilityAccess: (handlerId: string, facilityId: string) => { isAssigned: boolean; isVerified: boolean; assignment?: FacilityAssignment; session?: VerifiedFacilitySession };
+
+  // Facility Access-Code Unlock & Handler-to-Handler Permissions
+  facilityPermissions: FacilityAccessPermission[];
+  unlockFacilityWithAccessCode: (
+    facilityId: string,
+    accessCode: string
+  ) => Promise<{ success: boolean; error?: string; isLocked?: boolean; remainingSeconds?: number; attemptsRemaining?: number }>;
+  setFacilityAccessCode: (facilityId: string, newAccessCode: string) => Promise<{ success: boolean; error?: string }>;
+  grantFacilityPermission: (params: {
+    facilityId: string;
+    granteeEmail: string;
+    granteeName: string;
+    notes?: string;
+  }) => Promise<{ success: boolean; permission?: FacilityAccessPermission; error?: string }>;
+  revokeFacilityPermission: (permissionId: string) => Promise<{ success: boolean; error?: string }>;
 
   // AI Automation, Workflow Builder & Email Dispatch
   aiAutomationJobs: AIAutomationJob[];
@@ -599,7 +646,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   // Active Role
-  const [currentRole, setCurrentRole] = useState<UserRole>(currentUser?.role || 'student');
+  const [currentRole, setCurrentRoleState] = useState<UserRole>(currentUser?.role || 'student');
+  const setCurrentRole = (nextRole: UserRole) => {
+    if (isLoggedIn && currentRole !== 'super_admin' && nextRole !== currentRole) {
+      addToast('warning', 'Role Locked', 'Signed-in accounts cannot switch roles. Log out first to preview another portal.');
+      return;
+    }
+    setCurrentRoleState(nextRole);
+  };
 
   // Active View
   const [activeView, setActiveView] = useState<AppView>('facilities');
@@ -652,6 +706,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     () => INITIAL_FACILITY_APPROVAL_LOGS
   );
 
+  // Facility Access Permissions (code unlocks + handler-to-handler grants)
+  const [facilityPermissions, setFacilityPermissions] = useState<FacilityAccessPermission[]>([]);
+
+  // Non-sensitive session-memory lookup for newly created facility code SHA-256 tokens (demo & optimistic updates)
+  const [localFacilityCodeTokens, setLocalFacilityCodeTokens] = useState<
+    Record<string, { facilityId: string; institutionId: string }>
+  >({});
+
+  // Anonymized approved busy schedule slots (non-PII)
+  const [facilityBusySlots, setFacilityBusySlots] = useState<FacilityBusySlot[]>(() =>
+    INITIAL_BOOKINGS.filter((b) => b.status === 'approved').map((b) => ({
+      id: b.id,
+      facilityId: b.facilityId,
+      institutionId: b.institutionId,
+      date: b.date,
+      startTime: b.startTime,
+      endTime: b.endTime,
+      status: 'approved',
+    }))
+  );
+
+  // Booking IDs created in the active unauthenticated preview session
+  const [localSessionBookingIds, setLocalSessionBookingIds] = useState<string[]>([]);
+
   // AI Automation Jobs, Workflows & Email Dispatch Records State (in-memory + authenticated Firestore)
   const [aiWorkflows, setAiWorkflows] = useState<AIWorkflowDefinition[]>(
     () => INITIAL_AI_WORKFLOWS
@@ -680,22 +758,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     primaryColor: '#0284c7',
     globalAnnouncement:
       'Centralized multi-university facility discovery is active. Cross-campus requests are routed to host institution administrators.',
+    announcementActive: false,
     allowCrossUniversityDiscovery: true,
     defaultAdvanceBookingDays: 30,
     requireInstitutionalEmailVerification: true,
     autoConflictDetection: true,
+    maxBookingDurationHours: 8,
+    minLeadTimeHours: 2,
+    maxPendingBookingsPerUser: 5,
+    requireExternalBookingApproval: true,
+    enforceFacilityAccessCodes: true,
+    customPlatformRules: [
+      'Submit reservations within the allowed advance booking window.',
+      'Provide accurate headcount within the posted room seating capacity.',
+      'Cross-university events require clearance from the host campus facilities office.',
+    ],
   }));
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline'>('idle');
   const syncInFlightRef = useRef<Promise<void> | null>(null);
+  const interactiveAuthInProgressRef = useRef<boolean>(false);
 
   // Firestore Cloud Synchronization (strictly gated by verified Firebase Auth & deduplicated)
-  const syncWithFirestore = async (): Promise<void> => {
-    if (!auth.currentUser || !auth.currentUser.emailVerified) {
+  const syncWithFirestore = async (syncContext?: {
+    role?: UserRole;
+    institutionId?: string;
+    email?: string;
+    prefetchedInstitutions?: Institution[] | null;
+  }): Promise<void> => {
+    const fbUser = auth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) {
       setCloudSyncStatus('idle');
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      markFirestoreOfflineState(true);
       setCloudSyncStatus('offline');
       return;
     }
@@ -706,7 +803,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const run = (async () => {
       try {
         setCloudSyncStatus('syncing');
+        const reachable = await canReachFirestoreRest(4500);
+        if (!reachable) {
+          markFirestoreOfflineState(true);
+          setCloudSyncStatus('offline');
+          return;
+        }
         await seedFirestoreIfEmpty();
+
+        const userEmail = (syncContext?.email || fbUser.email || '').trim().toLowerCase();
+        const isSuper =
+          syncContext?.role === 'super_admin' ||
+          currentRole === 'super_admin' ||
+          (await checkSuperAdminCloudAccess(fbUser.uid, userEmail).catch(() => false));
+        const activeInstScope = isSuper ? undefined : (syncContext?.institutionId || institutionId);
 
         let succeededReads = 0;
         const track = <T,>(p: Promise<T | null>): Promise<T | null> =>
@@ -717,34 +827,100 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             })
             .catch(() => null);
 
+        const prefetchedInsts =
+          syncContext?.prefetchedInstitutions && syncContext.prefetchedInstitutions.length > 0
+            ? syncContext.prefetchedInstitutions
+            : null;
+        if (prefetchedInsts) {
+          succeededReads += 1;
+        }
+
+        // Wave 1: Core identity, institution, facility, and access scope metadata
         const [
           cloudInsts,
           cloudFacs,
-          cloudBookings,
-          cloudRegs,
-          cloudDemos,
           cloudUsers,
           cloudSettings,
           cloudHandlers,
           cloudAssignments,
+          cloudPermissions,
+        ] = await Promise.all([
+          prefetchedInsts ? Promise.resolve(prefetchedInsts) : track(getInstitutionsFromCloud()),
+          track(getFacilitiesFromCloud()),
+          track(getUsersFromCloud()),
+          track(getSettingsFromCloud()),
+          track(getFacilityHandlersFromCloud(activeInstScope)),
+          track(getFacilityAssignmentsFromCloud(activeInstScope)),
+          track(getFacilityPermissionsFromCloud(activeInstScope)),
+        ]);
+
+        const effectiveAssignments =
+          cloudAssignments && cloudAssignments.length > 0 ? cloudAssignments : facilityAssignments;
+        const effectivePermissions = cloudPermissions !== null ? cloudPermissions : facilityPermissions;
+
+        const derivedAuthFacilityIds = isSuper
+          ? (cloudFacs || facilities).map((f) => f.id)
+          : Array.from(
+              new Set([
+                ...effectiveAssignments
+                  .filter(
+                    (a) =>
+                      a.assignmentStatus === 'active' &&
+                      (!activeInstScope || a.institutionId === activeInstScope) &&
+                      (a.handlerUserId === fbUser.uid || a.handlerEmail.trim().toLowerCase() === userEmail)
+                  )
+                  .map((a) => a.facilityId),
+                ...effectivePermissions
+                  .filter(
+                    (p) =>
+                      p.status === 'active' &&
+                      (!activeInstScope || p.institutionId === activeInstScope) &&
+                      (p.granteeUid === fbUser.uid || p.granteeEmail.trim().toLowerCase() === userEmail)
+                  )
+                  .map((p) => p.facilityId),
+                ...Object.values(verifiedFacilitySessions)
+                  .filter((s) => s.expiresAt > Date.now())
+                  .map((s) => s.facilityId),
+              ])
+            );
+
+        if (!isSuper && userEmail) {
+          await ensureFacilityAccessIndexSynced({
+            email: userEmail,
+            institutionId: activeInstScope,
+            authorizedFacilityIds: derivedAuthFacilityIds,
+          });
+        }
+
+        // Wave 2: Operational availability, bookings, logs, and super-admin platform queues
+        const [
+          cloudBusySlots,
+          cloudBookings,
           cloudLogs,
+          cloudRegs,
+          cloudDemos,
           cloudWorkflows,
           cloudJobs,
           cloudEmails,
         ] = await Promise.all([
-          track(getInstitutionsFromCloud()),
-          track(getFacilitiesFromCloud()),
-          track(getBookingsFromCloud()),
-          track(getRegistrationsFromCloud()),
-          track(getDemoRequestsFromCloud()),
-          track(getUsersFromCloud()),
-          track(getSettingsFromCloud()),
-          track(getFacilityHandlersFromCloud()),
-          track(getFacilityAssignmentsFromCloud()),
-          track(getFacilityApprovalLogsFromCloud()),
-          track(getAIWorkflowsFromCloud()),
-          track(getAIAutomationJobsFromCloud()),
-          track(getEmailDeliveryRecordsFromCloud()),
+          track(getFacilityBusySlotsFromCloud()),
+          track(
+            getBookingsFromCloud({
+              isSuperAdmin: isSuper,
+              authorizedFacilityIds: derivedAuthFacilityIds,
+            })
+          ),
+          track(
+            getFacilityApprovalLogsFromCloud({
+              isSuperAdmin: isSuper,
+              authorizedFacilityIds: derivedAuthFacilityIds,
+            })
+          ),
+          isSuper ? track(getRegistrationsFromCloud()) : Promise.resolve(null),
+          isSuper ? track(getDemoRequestsFromCloud()) : Promise.resolve(null),
+          isSuper ? track(getAIWorkflowsFromCloud()) : Promise.resolve(null),
+          isSuper ? track(getAIAutomationJobsFromCloud()) : Promise.resolve(null),
+          isSuper ? track(getEmailDeliveryRecordsFromCloud()) : Promise.resolve(null),
         ]);
 
         if (cloudInsts && cloudInsts.length > 0) {
@@ -753,7 +929,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         if (cloudFacs && cloudFacs.length > 0) {
           setFacilities(cloudFacs);
         }
-        if (cloudBookings && cloudBookings.length > 0) {
+        if (cloudBusySlots !== null) {
+          setFacilityBusySlots(cloudBusySlots);
+        }
+        if (cloudBookings !== null) {
           setBookings(cloudBookings);
         }
         if (cloudRegs && cloudRegs.length > 0) {
@@ -768,13 +947,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         if (cloudSettings) {
           setPlatformSettings(cloudSettings);
         }
-        if (cloudHandlers && cloudHandlers.length > 0) {
+        if (cloudHandlers !== null && cloudHandlers.length > 0) {
           setFacilityHandlers(cloudHandlers);
         }
-        if (cloudAssignments && cloudAssignments.length > 0) {
+        if (cloudAssignments !== null && cloudAssignments.length > 0) {
           setFacilityAssignments(cloudAssignments);
         }
-        if (cloudLogs && cloudLogs.length > 0) {
+        if (cloudPermissions !== null) {
+          setFacilityPermissions(cloudPermissions);
+        }
+        if (cloudLogs !== null) {
           setFacilityApprovalLogs(cloudLogs);
         }
         if (cloudWorkflows && cloudWorkflows.length > 0) {
@@ -810,11 +992,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     consumeGoogleRedirectResult().catch(() => null);
     const handleOnline = () => {
-      if (auth.currentUser && auth.currentUser.emailVerified) {
-        syncWithFirestore().catch(() => {});
-      }
+      ensureFirestoreNetwork(true)
+        .then(() => {
+          if (auth.currentUser && auth.currentUser.emailVerified) {
+            return syncWithFirestore();
+          }
+        })
+        .catch(() => {});
     };
     const handleOffline = () => {
+      markFirestoreOfflineState(true);
       if (auth.currentUser && auth.currentUser.emailVerified) {
         setCloudSyncStatus('offline');
       }
@@ -823,18 +1010,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     window.addEventListener('offline', handleOffline);
 
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (interactiveAuthInProgressRef.current) {
+        return;
+      }
       if (fbUser && fbUser.emailVerified) {
-        syncWithFirestore();
         const fbEmail = (fbUser.email || '').trim().toLowerCase();
         const displayName = fbUser.displayName?.trim() || fbEmail.split('@')[0];
+        // Clear any unauthenticated demo booking preview state before cloud rehydration
+        setBookings([]);
+        setLocalSessionBookingIds([]);
+        setFacilityPermissions([]);
+        setVerifiedFacilitySessions({});
+        setActiveFacilityWorkspace(null);
 
-        // Rehydrate in-memory verified session directly from Firebase Auth + Firestore if needed
-        const [isSuper, cloudInsts, cloudHandler, cloudUser] = await Promise.all([
-          checkSuperAdminCloudAccess(fbUser.uid, fbEmail).catch(() => false),
-          getInstitutionsFromCloud().catch(() => null),
-          getFacilityHandlerProfileFromCloud(fbEmail).catch(() => null),
-          getUserAccountProfileFromCloud(fbUser.uid, fbEmail).catch(() => null),
-        ]);
+        const reachable = await canReachFirestoreRest(4500);
+
+        // Rehydrate in-memory verified session directly from Firebase Auth + Firestore if reachable
+        const [isSuper, cloudInsts, cloudHandler, cloudUser] = reachable
+          ? await Promise.all([
+              checkSuperAdminCloudAccess(fbUser.uid, fbEmail).catch(() => false),
+              getInstitutionsFromCloud().catch(() => null),
+              getFacilityHandlerProfileFromCloud(fbEmail).catch(() => null),
+              getUserAccountProfileFromCloud(fbUser.uid, fbEmail).catch(() => null),
+            ])
+          : [isBootstrappedSuperAdminEmail(fbEmail), null, null, null];
 
         const instList = cloudInsts && cloudInsts.length > 0 ? cloudInsts : institutions;
 
@@ -849,8 +1048,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   organization: 'SmartSpace Platform Operations',
                 }
           );
-          setCurrentRole((prevRole) => (prevRole === 'super_admin' ? prevRole : 'super_admin'));
+          setCurrentRoleState((prevRole) => (prevRole === 'super_admin' ? prevRole : 'super_admin'));
           setIsLoggedIn(true);
+          if (reachable) {
+            void syncWithFirestore({
+              role: 'super_admin',
+              email: fbEmail,
+              prefetchedInstitutions: cloudInsts,
+            });
+          } else {
+            setCloudSyncStatus('offline');
+          }
           return;
         }
 
@@ -867,8 +1075,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             role: 'university_admin',
             organization: `${matchedInst.shortName} Facilities Office`,
           });
-          setCurrentRole('university_admin');
+          setCurrentRoleState('university_admin');
           setIsLoggedIn(true);
+          if (reachable) {
+            void syncWithFirestore({
+              role: 'university_admin',
+              institutionId: matchedInst.id,
+              email: fbEmail,
+              prefetchedInstitutions: cloudInsts,
+            });
+          } else {
+            setCloudSyncStatus('offline');
+          }
           return;
         }
 
@@ -881,8 +1099,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             role: 'facility_handler',
             organization: `${handlerInst?.shortName || 'Campus'} Facility Personnel`,
           });
-          setCurrentRole('facility_handler');
+          setCurrentRoleState('facility_handler');
           setIsLoggedIn(true);
+          if (reachable) {
+            void syncWithFirestore({
+              role: 'facility_handler',
+              institutionId: cloudHandler.institutionId,
+              email: fbEmail,
+              prefetchedInstitutions: cloudInsts,
+            });
+          } else {
+            setCloudSyncStatus('offline');
+          }
           return;
         }
 
@@ -896,13 +1124,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             role: resolvedRole,
             organization: cloudUser.organizationOrDept || userInst?.shortName || 'Campus Organization',
           });
-          setCurrentRole(resolvedRole);
+          setCurrentRoleState(resolvedRole);
           setIsLoggedIn(true);
+          if (reachable) {
+            void syncWithFirestore({
+              role: resolvedRole,
+              institutionId: cloudUser.institutionId,
+              email: fbEmail,
+              prefetchedInstitutions: cloudInsts,
+            });
+          } else {
+            setCloudSyncStatus('offline');
+          }
         }
       } else {
         setCloudSyncStatus('idle');
         setIsLoggedIn(false);
         setCurrentUser(null);
+        setBookings(INITIAL_BOOKINGS);
+        setFacilityBusySlots(
+          INITIAL_BOOKINGS.filter((b) => b.status === 'approved').map((b) => ({
+            id: b.id,
+            facilityId: b.facilityId,
+            institutionId: b.institutionId,
+            date: b.date,
+            startTime: b.startTime,
+            endTime: b.endTime,
+            status: 'approved',
+          }))
+        );
+        setFacilityPermissions([]);
+        setLocalSessionBookingIds([]);
         setVerifiedFacilitySessions({});
         setActiveFacilityWorkspace(null);
         try {
@@ -1044,7 +1296,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     targetView: AppView,
     instObj?: Institution
   ) => {
-    setCurrentRole(role);
+    setBookings([]);
+    setLocalSessionBookingIds([]);
+    setCurrentRoleState(role);
     setCurrentUser(userSession);
     setIsLoggedIn(true);
     setActiveView(targetView);
@@ -1077,6 +1331,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     suggestedName?: string;
     suggestedEmail?: string;
   }> => {
+    interactiveAuthInProgressRef.current = true;
     try {
       const fbUser = await signInWithGooglePopup();
       const cleanEmail = (fbUser.email || '').trim().toLowerCase();
@@ -1114,7 +1369,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           organization: 'SmartSpace Platform Operations',
         };
         establishVerifiedSession(userSession, 'super_admin', 'super-admin');
-        await syncWithFirestore();
+        await syncWithFirestore({ role: 'super_admin', email: cleanEmail });
         return { success: true, role: 'super_admin' };
       }
 
@@ -1151,7 +1406,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             };
           }
 
-          setInstitutionId(matchedInst.id);
+          setInstitutionIdState(matchedInst.id);
           const userSession: DemoUserSession = {
             name: matchedInst.assignedAdminName || displayName,
             email: cleanEmail,
@@ -1159,7 +1414,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             organization: `${matchedInst.shortName} Facilities Office`,
           };
           establishVerifiedSession(userSession, 'university_admin', 'admin-requests', matchedInst);
-          await syncWithFirestore();
+          await syncWithFirestore({
+            role: 'university_admin',
+            institutionId: matchedInst.id,
+            email: cleanEmail,
+            prefetchedInstitutions: cloudInsts,
+          });
           return { success: true, role: 'university_admin' };
         }
 
@@ -1181,7 +1441,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             };
           }
           const handlerInst = activeInstList.find((i) => i.id === matchedHandler.institutionId);
-          setInstitutionId(matchedHandler.institutionId);
+          setInstitutionIdState(matchedHandler.institutionId);
           const userSession: DemoUserSession = {
             name: matchedHandler.fullName || displayName,
             email: cleanEmail,
@@ -1189,7 +1449,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             organization: `${handlerInst?.shortName || 'Campus'} Facility Personnel`,
           };
           establishVerifiedSession(userSession, 'facility_handler', 'facility-handler-workspace', handlerInst);
-          await syncWithFirestore();
+          await syncWithFirestore({
+            role: 'facility_handler',
+            institutionId: matchedHandler.institutionId,
+            email: cleanEmail,
+            prefetchedInstitutions: cloudInsts,
+          });
           return { success: true, role: 'facility_handler' };
         }
 
@@ -1214,7 +1479,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               error: `Your institution (${inst.name}) is not currently active on SmartSpace.`,
             };
           }
-          setInstitutionId(matchedAdminUser.institutionId);
+          setInstitutionIdState(matchedAdminUser.institutionId);
           const resolvedRole: UserRole =
             matchedAdminUser.role === 'facility_handler' ? 'facility_handler' : 'university_admin';
           const targetView: AppView =
@@ -1226,7 +1491,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             organization: matchedAdminUser.organizationOrDept || inst?.shortName || 'University Office',
           };
           establishVerifiedSession(userSession, resolvedRole, targetView, inst);
-          await syncWithFirestore();
+          await syncWithFirestore({
+            role: resolvedRole,
+            institutionId: matchedAdminUser.institutionId,
+            email: cleanEmail,
+            prefetchedInstitutions: cloudInsts,
+          });
           return { success: true, role: resolvedRole };
         }
 
@@ -1279,7 +1549,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           };
         }
         if (userInst) {
-          setInstitutionId(userInst.id);
+          setInstitutionIdState(userInst.id);
         }
         const resolvedRole: UserRole = matchedUser.role || 'student';
         const targetView: AppView =
@@ -1291,7 +1561,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           organization: matchedUser.organizationOrDept || userInst?.shortName || 'Campus Organization',
         };
         establishVerifiedSession(userSession, resolvedRole, targetView, userInst);
-        await syncWithFirestore();
+        await syncWithFirestore({
+          role: resolvedRole,
+          institutionId: userInst?.id || matchedUser.institutionId,
+          email: cleanEmail,
+          prefetchedInstitutions: cloudInsts,
+        });
         return { success: true, role: resolvedRole };
       }
 
@@ -1303,7 +1578,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           return { success: false, error: 'Your facility personnel account is currently suspended.' };
         }
         const handlerInst = activeInstList.find((i) => i.id === matchedHandler.institutionId);
-        setInstitutionId(matchedHandler.institutionId);
+        setInstitutionIdState(matchedHandler.institutionId);
         const userSession: DemoUserSession = {
           name: matchedHandler.fullName || displayName,
           email: cleanEmail,
@@ -1311,7 +1586,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           organization: `${handlerInst?.shortName || 'Campus'} Facility Personnel`,
         };
         establishVerifiedSession(userSession, 'facility_handler', 'facility-handler-workspace', handlerInst);
-        await syncWithFirestore();
+        await syncWithFirestore({
+          role: 'facility_handler',
+          institutionId: matchedHandler.institutionId,
+          email: cleanEmail,
+          prefetchedInstitutions: cloudInsts,
+        });
         return { success: true, role: 'facility_handler' };
       }
 
@@ -1325,6 +1605,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     } catch (err: unknown) {
       return { success: false, error: formatFirebaseAuthError(err) };
+    } finally {
+      interactiveAuthInProgressRef.current = false;
     }
   };
 
@@ -1340,6 +1622,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await signOutFromFirebase().catch((err) => console.warn('Firebase signOut:', err));
     setIsLoggedIn(false);
     setCurrentUser(null);
+    setCurrentRoleState('student');
+    setBookings(INITIAL_BOOKINGS);
+    setFacilityBusySlots(
+      INITIAL_BOOKINGS.filter((b) => b.status === 'approved').map((b) => ({
+        id: b.id,
+        facilityId: b.facilityId,
+        institutionId: b.institutionId,
+        date: b.date,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        status: 'approved',
+      }))
+    );
+    setFacilityPermissions([]);
+    setLocalSessionBookingIds([]);
     setVerifiedFacilitySessions({});
     setActiveFacilityWorkspace(null);
     try {
@@ -1380,18 +1677,67 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const addFacility = (facData: Omit<Facility, 'id'>) => {
+    if (isLoggedIn && currentRole !== 'super_admin' && facData.institutionId !== institutionId) {
+      addToast('error', 'Institution Scope Required', 'You can only create facilities within your own enrolled school.');
+      return { success: false, error: 'Cross-institution facility creation is blocked.' };
+    }
+    const creatorEmail = (
+      currentUser?.email ||
+      institutions.find((i) => i.id === facData.institutionId)?.assignedAdminEmail ||
+      'admin.facilities@ctu.edu.ph'
+    ).trim().toLowerCase();
     const id = `${facData.institutionId}-fac-${Date.now().toString(36)}`;
     const newFacility: Facility = {
       ...facData,
       id,
+      createdByEmail: creatorEmail,
     };
     setFacilities((prev) => [newFacility, ...prev]);
     saveFacilityToCloud(newFacility).catch((err) => console.warn('Cloud sync (addFacility):', err));
+
+    // Automatically assign creating admin/handler so they immediately handle this facility
+    const creatorName = currentUser?.name || currentInstitution.assignedAdminName || 'University Admin';
+    const matchedHandler = facilityHandlers.find((h) => h.email.trim().toLowerCase() === creatorEmail);
+    const creatorAsgn: FacilityAssignment = {
+      id: getDeterministicAssignmentId(newFacility.id, creatorEmail),
+      institutionId: facData.institutionId,
+      facilityId: newFacility.id,
+      facilityName: newFacility.name,
+      handlerUserId: auth.currentUser?.uid || matchedHandler?.id || `hnd-${Date.now().toString(36)}`,
+      handlerName: creatorName,
+      handlerEmail: creatorEmail,
+      assignmentRole: 'primary',
+      assignmentStatus: 'active',
+      assignedAt: new Date().toISOString(),
+      assignedBy: creatorName,
+      accessCodeConfigured: false,
+      notes: 'Primary handler automatically assigned upon facility creation.',
+    };
+    setFacilityAssignments((prev) => [creatorAsgn, ...prev]);
+    saveFacilityAssignmentToCloud(creatorAsgn)
+      .then(() =>
+        syncFacilityAccessIndexDelta({
+          email: creatorEmail,
+          institutionId: facData.institutionId,
+          facilityId: newFacility.id,
+          action: 'grant',
+        })
+      )
+      .catch(() => {});
+
     addToast('success', 'Facility Added', `${newFacility.name} has been added to inventory.`);
     return { success: true, facility: newFacility };
   };
 
   const updateFacility = (id: string, updates: Partial<Facility>) => {
+    if (!hasFacilityAuthority(id)) {
+      addToast(
+        'error',
+        'Access Restricted',
+        'Only an assigned handler, permitted personnel, or code-unlocked admin for this facility can edit it.'
+      );
+      return;
+    }
     setFacilities((prev) => {
       const next = prev.map((f) => (f.id === id ? { ...f, ...updates } : f));
       const target = next.find((f) => f.id === id);
@@ -1404,6 +1750,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const deleteFacility = (id: string) => {
+    if (!hasFacilityAuthority(id)) {
+      addToast(
+        'error',
+        'Access Restricted',
+        'Only an assigned handler, permitted personnel, or code-unlocked admin for this facility can remove it.'
+      );
+      return;
+    }
     setFacilities((prev) => prev.filter((f) => f.id !== id));
     deleteFacilityFromCloud(id).catch((err) => console.warn('Cloud sync (deleteFacility):', err));
     addToast('warning', 'Facility Removed', 'Facility was removed from inventory.');
@@ -1726,6 +2080,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     }
 
+    interactiveAuthInProgressRef.current = true;
     try {
       const existingAuthUser = auth.currentUser;
       const fbUser =
@@ -1774,7 +2129,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       setRegisteredUsers((prev) => [newUser, ...prev]);
       saveUserToCloud(newUser).catch((err) => console.warn('Cloud sync (newUser):', err));
-      setInstitutionId(data.institutionId);
+      setInstitutionIdState(data.institutionId);
 
       const userSession: DemoUserSession = {
         name: newUser.fullName,
@@ -1783,12 +2138,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         organization: newUser.organizationOrDept,
       };
       establishVerifiedSession(userSession, role, 'facilities', targetInst);
-      await syncWithFirestore();
+      await syncWithFirestore({ role, institutionId: data.institutionId, email: verifiedEmail });
 
       addToast('success', 'Account Created', `Welcome to SmartSpace, ${newUser.fullName}!`);
       return { success: true, user: newUser };
     } catch (err: unknown) {
       return { success: false, error: formatFirebaseAuthError(err) };
+    } finally {
+      interactiveAuthInProgressRef.current = false;
     }
   };
 
@@ -1801,8 +2158,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Active participant
   const [activeParticipantId, setActiveParticipantId] = useState<number>(1);
 
-  // Set institution helper
+  // Set institution helper (locked for non-super-admins when signed in)
   const setInstitutionId = (id: string) => {
+    if (isLoggedIn && currentRole !== 'super_admin' && id !== institutionId) {
+      addToast('warning', 'Institution Locked', 'Signed-in accounts are locked to their registered campus.');
+      return;
+    }
     const cleanId = sanitizeTextInput(id, 100);
     if (!/^[a-z0-9-]+$/i.test(cleanId)) return;
     setInstitutionIdState(cleanId);
@@ -1823,21 +2184,141 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return facilities.filter((f) => f.institutionId === institutionId);
   }, [facilities, institutionId]);
 
-  // Filter bookings by active institution
-  const institutionBookings = useMemo(() => {
-    return bookings.filter((b) => b.institutionId === institutionId);
-  }, [bookings, institutionId]);
+  // Per-facility authority resolution (assignments + access-code unlock + handler permission)
+  const authorizedFacilityIds = useMemo(() => {
+    if (currentRole === 'super_admin') {
+      return facilities.map((f) => f.id);
+    }
+    if (
+      currentRole !== 'university_admin' &&
+      currentRole !== 'admin' &&
+      currentRole !== 'facility_handler'
+    ) {
+      return [];
+    }
 
+    const actorEmails = new Set<string>();
+    if (isLoggedIn && currentUser?.email) {
+      actorEmails.add(currentUser.email.trim().toLowerCase());
+    } else if (!isLoggedIn) {
+      if (currentRole === 'facility_handler' && currentUser?.email) {
+        actorEmails.add(currentUser.email.trim().toLowerCase());
+      } else if (currentInstitution?.assignedAdminEmail) {
+        actorEmails.add(currentInstitution.assignedAdminEmail.trim().toLowerCase());
+      }
+    }
+
+    const activeUid = auth.currentUser?.uid;
+    const nowMs = Date.now();
+    const ids = new Set<string>();
+
+    for (const asgn of facilityAssignments) {
+      if (asgn.assignmentStatus !== 'active' || asgn.institutionId !== institutionId) continue;
+      if (
+        (activeUid && asgn.handlerUserId === activeUid) ||
+        actorEmails.has(asgn.handlerEmail.trim().toLowerCase())
+      ) {
+        ids.add(asgn.facilityId);
+      }
+    }
+
+    for (const perm of facilityPermissions) {
+      if (perm.status !== 'active' || perm.institutionId !== institutionId) continue;
+      if (
+        (activeUid && perm.granteeUid === activeUid) ||
+        actorEmails.has(perm.granteeEmail.trim().toLowerCase())
+      ) {
+        ids.add(perm.facilityId);
+      }
+    }
+
+    for (const [facId, session] of Object.entries(verifiedFacilitySessions)) {
+      const fac = facilities.find((f) => f.id === facId);
+      if (fac && fac.institutionId === institutionId && session.expiresAt > nowMs) {
+        ids.add(facId);
+      }
+    }
+
+    return Array.from(ids);
+  }, [
+    currentRole,
+    facilities,
+    isLoggedIn,
+    currentUser,
+    currentInstitution,
+    facilityAssignments,
+    facilityPermissions,
+    verifiedFacilitySessions,
+    institutionId,
+  ]);
+
+  const hasFacilityAuthority = (facilityId: string): boolean => {
+    if (currentRole === 'super_admin') return true;
+    if (
+      currentRole === 'university_admin' ||
+      currentRole === 'admin' ||
+      currentRole === 'facility_handler'
+    ) {
+      return authorizedFacilityIds.includes(facilityId);
+    }
+    return false;
+  };
+
+  const handledFacilities = useMemo(() => {
+    if (currentRole === 'super_admin') return institutionFacilities;
+    return institutionFacilities.filter((f) => authorizedFacilityIds.includes(f.id));
+  }, [currentRole, institutionFacilities, authorizedFacilityIds]);
+
+  const lockedFacilities = useMemo(() => {
+    if (currentRole === 'super_admin') return [];
+    return institutionFacilities.filter((f) => !authorizedFacilityIds.includes(f.id));
+  }, [currentRole, institutionFacilities, authorizedFacilityIds]);
+
+  // Strictly scoped end-user booking list (NO cross-user or campus-wide leakage)
   const userBookings = useMemo(() => {
+    if (isLoggedIn && currentUser) {
+      const uid = auth.currentUser?.uid;
+      const email = currentUser.email?.trim().toLowerCase() || '';
+      return bookings.filter(
+        (b) =>
+          (uid && b.uid === uid) ||
+          (email && b.requesterEmail?.trim().toLowerCase() === email)
+      );
+    }
     return bookings.filter(
       (b) =>
-        b.institutionId === institutionId ||
-        b.requesterInstitutionId === institutionId ||
-        (currentUser?.email && b.requesterEmail?.toLowerCase() === currentUser.email?.toLowerCase())
+        b.requesterEmail?.trim().toLowerCase() === 'juan.delacruz@ctu.edu.ph' ||
+        localSessionBookingIds.includes(b.id)
     );
-  }, [bookings, institutionId, currentUser]);
+  }, [bookings, isLoggedIn, currentUser, localSessionBookingIds]);
 
-  // Time overlap utility: Returns true if two time ranges on the same date overlap
+  // Scoped bookings for handled facilities in active institution
+  const handledBookings = useMemo(() => {
+    return bookings.filter(
+      (b) =>
+        b.institutionId === institutionId &&
+        (currentRole === 'super_admin' || authorizedFacilityIds.includes(b.facilityId))
+    );
+  }, [bookings, institutionId, currentRole, authorizedFacilityIds]);
+
+  // Role-safe institutional bookings alias: admins see ONLY handled facilities; end-users see ONLY their own
+  const institutionBookings = useMemo(() => {
+    if (currentRole === 'super_admin') {
+      return bookings.filter((b) => b.institutionId === institutionId);
+    }
+    if (
+      currentRole === 'university_admin' ||
+      currentRole === 'admin' ||
+      currentRole === 'facility_handler'
+    ) {
+      return handledBookings;
+    }
+    return userBookings.filter(
+      (b) => b.institutionId === institutionId || b.requesterInstitutionId === institutionId
+    );
+  }, [bookings, currentRole, institutionId, handledBookings, userBookings]);
+
+  // Time overlap utility: checks full approved bookings + anonymized approved busy slots
   const checkTimeConflict = (
     facilityId: string,
     date: string,
@@ -1845,6 +2326,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     endTime: string,
     excludeBookingId?: string
   ): { hasConflict: boolean; conflictingBooking?: BookingRequest } => {
+    if (platformSettings.autoConflictDetection === false) {
+      return { hasConflict: false };
+    }
+
     const toMinutes = (timeStr: string) => {
       const [h, m] = timeStr.split(':').map(Number);
       return h * 60 + (m || 0);
@@ -1853,7 +2338,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const targetStart = toMinutes(startTime);
     const targetEnd = toMinutes(endTime);
 
-    // Only compare against APPROVED bookings for the same facility on the same date
     const approvedSameDay = bookings.filter(
       (b) =>
         b.facilityId === facilityId &&
@@ -1868,6 +2352,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       if (targetStart < bEnd && targetEnd > bStart) {
         return { hasConflict: true, conflictingBooking: b };
+      }
+    }
+
+    const busySameDay = facilityBusySlots.filter(
+      (slot) =>
+        slot.facilityId === facilityId &&
+        slot.date === date &&
+        slot.status === 'approved' &&
+        (!excludeBookingId || slot.id !== excludeBookingId)
+    );
+
+    for (const slot of busySameDay) {
+      const sStart = toMinutes(slot.startTime);
+      const sEnd = toMinutes(slot.endTime);
+      if (targetStart < sEnd && targetEnd > sStart) {
+        const fac = facilities.find((f) => f.id === facilityId);
+        return {
+          hasConflict: true,
+          conflictingBooking: {
+            id: slot.id,
+            referenceNumber: 'RESERVED',
+            institutionId: slot.institutionId,
+            facilityId: slot.facilityId,
+            facilityName: fac?.name || 'Campus Facility',
+            eventName: 'Reserved',
+            purpose: 'Reserved',
+            date: slot.date,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            attendees: 0,
+            requesterName: '',
+            requesterRole: 'Student',
+            requesterEmail: '',
+            status: 'approved',
+            createdAt: '',
+          },
+        };
       }
     }
 
@@ -1889,7 +2410,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     organization?: string;
     notes?: string;
   }) => {
-    // Look up facility across all facilities (supporting cross-university bookings)
     const facility = facilities.find((f) => f.id === data.facilityId);
     if (!facility) {
       return { success: false, error: 'Selected facility was not found.' };
@@ -1899,7 +2419,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const requesterInstitution = institutions.find((i) => i.id === institutionId) || currentInstitution;
     const isExternal = facility.institutionId !== institutionId;
 
-    // Institution-level booking policy check
     if (isExternal) {
       if (!hostInstitution.allowExternalBookings || hostInstitution.bookingPolicy === 'internal_only') {
         return {
@@ -1909,7 +2428,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     }
 
-    // Centralized sanitized field & email validation
+    // Enforce verified email when authenticated (prevent spoofing another user's email)
+    const enforcedEmail =
+      isLoggedIn && currentUser?.email
+        ? currentUser.email.trim().toLowerCase()
+        : data.requesterEmail || 'juan.delacruz@ctu.edu.ph';
+
     const validated = validateBookingFields({
       eventName: data.eventName,
       purpose: data.purpose,
@@ -1918,7 +2442,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       endTime: data.endTime,
       attendees: data.attendees,
       requesterName: data.requesterName || currentUser?.name || 'Campus Requester',
-      requesterEmail: data.requesterEmail || currentUser?.email || '',
+      requesterEmail: enforcedEmail,
       organization: data.organization,
       notes: data.notes,
     });
@@ -1936,6 +2460,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'End time must be later than start time.' };
     }
 
+    const maxDurationHours = platformSettings.maxBookingDurationHours || 8;
+    if ((endMins - startMins) / 60 > maxDurationHours) {
+      return {
+        success: false,
+        error: `Booking duration exceeds the platform limit of ${maxDurationHours} hour(s) per request.`,
+      };
+    }
+
+    const advanceDaysLimit = platformSettings.defaultAdvanceBookingDays || 30;
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+    const requestedDate = new Date(`${clean.date}T00:00:00`);
+    if (!Number.isNaN(requestedDate.getTime())) {
+      const diffDays = Math.round((requestedDate.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays > advanceDaysLimit) {
+        return {
+          success: false,
+          error: `Reservations can only be submitted up to ${advanceDaysLimit} day(s) in advance per platform rules.`,
+        };
+      }
+    }
+
+    const maxPending = platformSettings.maxPendingBookingsPerUser || 5;
+    const userPendingCount = bookings.filter(
+      (b) =>
+        b.status === 'pending' &&
+        b.requesterEmail?.trim().toLowerCase() === enforcedEmail.toLowerCase()
+    ).length;
+    if (userPendingCount >= maxPending) {
+      return {
+        success: false,
+        error: `You currently have ${userPendingCount} pending booking request(s), which reaches the platform limit of ${maxPending}. Please wait for review or cancel an unused request.`,
+      };
+    }
+
     if (clean.attendees > facility.capacity) {
       return {
         success: false,
@@ -1943,16 +2502,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
     }
 
-    // Check conflict with existing approved bookings
     const conflict = checkTimeConflict(data.facilityId, clean.date, clean.startTime, clean.endTime);
     if (conflict.hasConflict && conflict.conflictingBooking) {
+      const c = conflict.conflictingBooking;
+      const isOwnConflict =
+        c.requesterEmail &&
+        enforcedEmail &&
+        c.requesterEmail.trim().toLowerCase() === enforcedEmail.toLowerCase();
+      const canInspectConflict = isOwnConflict || hasFacilityAuthority(data.facilityId);
+      const titleDesc = canInspectConflict && c.eventName !== 'Reserved' ? `"${c.eventName}"` : 'an existing approved reservation';
       return {
         success: false,
-        error: `Schedule Conflict: This slot overlaps with an already APPROVED booking "${conflict.conflictingBooking.eventName}" (${formatTo12Hour(conflict.conflictingBooking.startTime)} – ${formatTo12Hour(conflict.conflictingBooking.endTime)}). Please select an alternate date or time range.`,
+        error: `Schedule Conflict: This slot overlaps with ${titleDesc} (${formatTo12Hour(c.startTime)} – ${formatTo12Hour(c.endTime)}). Please select an alternate date or time range.`,
       };
     }
 
-    // Generate unique reference
     const prefix = `${isExternal ? 'EXT-' : ''}${hostInstitution.shortName.replace(/[^A-Z]/g, '') || 'SS'}`;
     const year = new Date().getFullYear();
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -1960,6 +2524,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const newBooking: BookingRequest = {
       id: 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 5),
+      ...(auth.currentUser?.uid ? { uid: auth.currentUser.uid } : {}),
       referenceNumber,
       institutionId: hostInstitution.id,
       facilityId: data.facilityId,
@@ -1972,7 +2537,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       attendees: clean.attendees,
       requesterName: clean.requesterName,
       requesterRole: data.requesterRole,
-      requesterEmail: clean.requesterEmail,
+      requesterEmail: clean.requesterEmail.toLowerCase(),
       organization: clean.organization || undefined,
       notes: clean.notes || undefined,
       status: 'pending',
@@ -1983,26 +2548,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     setBookings((prev) => [newBooking, ...prev]);
+    setLocalSessionBookingIds((prev) => [newBooking.id, ...prev]);
     saveBookingToCloud(newBooking).catch(() => {});
     addToast(
       'success',
       isExternal ? 'External Request Submitted' : 'Request Submitted (Pending)',
       isExternal
         ? `Cross-university booking request ${referenceNumber} sent to ${hostInstitution.name} administrator queue.`
-        : `Booking request ${referenceNumber} logged. It is now awaiting Administrator review.`
+        : `Booking request ${referenceNumber} logged. It is now awaiting facility handler review.`
     );
 
     return { success: true, booking: newBooking };
   };
 
-  // Administrator approval
+  // Administrator / Authorized Handler approval
   const approveBooking = (bookingId: string) => {
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) {
       return { success: false, error: 'Booking record not found.' };
     }
 
-    // Double check conflict before approving
+    if (!hasFacilityAuthority(booking.facilityId)) {
+      const err = `Access Denied: You do not handle ${booking.facilityName}. Enter the facility's access code or obtain permission from its handler first.`;
+      addToast('error', 'Facility Authority Required', err);
+      return { success: false, error: err };
+    }
+
     const conflict = checkTimeConflict(
       booking.facilityId,
       booking.date,
@@ -2012,18 +2583,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
 
     if (conflict.hasConflict && conflict.conflictingBooking) {
-      const err = `Cannot approve request: Schedule conflicts with existing approved reservation "${conflict.conflictingBooking.eventName}" (${formatTo12Hour(conflict.conflictingBooking.startTime)} – ${formatTo12Hour(conflict.conflictingBooking.endTime)}).`;
+      const err = `Cannot approve request: Schedule conflicts with an existing approved reservation (${formatTo12Hour(conflict.conflictingBooking.startTime)} – ${formatTo12Hour(conflict.conflictingBooking.endTime)}).`;
       addToast('error', 'Approval Blocked (Conflict)', err);
       return { success: false, error: err };
     }
 
     const permitRef = `PERMIT-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const reviewerLabel = currentUser?.name || currentInstitution.assignedAdminName || 'Authorized Facility Admin';
 
     const updatedBooking: BookingRequest = {
       ...booking,
       status: 'approved',
       reviewedAt: new Date().toISOString(),
-      reviewedBy: 'Engr. R. Santos (Demo Facility Administrator)',
+      reviewedBy: `${reviewerLabel} (Authorized Handler)`,
       permitReference: permitRef,
       rejectionReason: undefined,
     };
@@ -2031,6 +2603,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? updatedBooking : b))
     );
+    setFacilityBusySlots((prev) => {
+      const slot: FacilityBusySlot = {
+        id: updatedBooking.id,
+        facilityId: updatedBooking.facilityId,
+        institutionId: updatedBooking.institutionId,
+        date: updatedBooking.date,
+        startTime: updatedBooking.startTime,
+        endTime: updatedBooking.endTime,
+        status: 'approved',
+      };
+      return [slot, ...prev.filter((s) => s.id !== updatedBooking.id)];
+    });
     saveBookingToCloud(updatedBooking).catch((err) => console.warn('Cloud sync (approveBooking):', err));
 
     addToast(
@@ -2042,28 +2626,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { success: true };
   };
 
-  // Administrator rejection
+  // Administrator / Authorized Handler rejection
   const rejectBooking = (bookingId: string, reason: string) => {
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) {
       return { success: false, error: 'Booking record not found.' };
     }
 
+    if (!hasFacilityAuthority(booking.facilityId)) {
+      const err = `Access Denied: You do not handle ${booking.facilityName}. Enter the facility's access code or obtain permission from its handler first.`;
+      addToast('error', 'Facility Authority Required', err);
+      return { success: false, error: err };
+    }
+
     if (!reason.trim()) {
       return { success: false, error: 'A justification reason is required when rejecting a reservation.' };
     }
+
+    const reviewerLabel = currentUser?.name || currentInstitution.assignedAdminName || 'Authorized Facility Admin';
 
     const updatedBooking: BookingRequest = {
       ...booking,
       status: 'rejected',
       reviewedAt: new Date().toISOString(),
-      reviewedBy: 'Engr. R. Santos (Demo Facility Administrator)',
+      reviewedBy: `${reviewerLabel} (Authorized Handler)`,
       rejectionReason: reason.trim(),
     };
 
     setBookings((prev) =>
       prev.map((b) => (b.id === bookingId ? updatedBooking : b))
     );
+    setFacilityBusySlots((prev) => prev.filter((s) => s.id !== bookingId));
     saveBookingToCloud(updatedBooking).catch((err) => console.warn('Cloud sync (rejectBooking):', err));
 
     addToast(
@@ -2075,19 +2668,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { success: true };
   };
 
-  // User cancels request
+  // User cancels own request (or authorized handler / super admin)
   const cancelBooking = (bookingId: string) => {
     const target = bookings.find((b) => b.id === bookingId);
-    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
-    if (target) {
-      deleteBookingFromCloud(bookingId).catch((err) => console.warn('Cloud sync (cancelBooking):', err));
+    if (!target) return;
+
+    const uid = auth.currentUser?.uid;
+    const email = currentUser?.email?.trim().toLowerCase();
+    const isOwner =
+      (uid && target.uid === uid) ||
+      (email && target.requesterEmail?.trim().toLowerCase() === email) ||
+      (!isLoggedIn && (target.requesterEmail?.trim().toLowerCase() === 'juan.delacruz@ctu.edu.ph' || localSessionBookingIds.includes(target.id)));
+
+    if (!isOwner && !hasFacilityAuthority(target.facilityId)) {
+      addToast('error', 'Access Denied', 'You can only cancel your own booking requests.');
+      return;
     }
-    addToast('info', 'Request Cancelled', `Booking ${target?.referenceNumber || ''} was removed.`);
+
+    setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    setFacilityBusySlots((prev) => prev.filter((s) => s.id !== bookingId));
+    deleteBookingFromCloud(bookingId).catch((err) => console.warn('Cloud sync (cancelBooking):', err));
+    addToast('info', 'Request Cancelled', `Booking ${target.referenceNumber} was removed.`);
   };
 
-  // Reset bookings
+  // Reset bookings (demo mode only)
   const resetBookingsToDefault = () => {
+    if (isLoggedIn) {
+      addToast('info', 'Cloud Sync Active', 'Demo reset is disabled for live authenticated cloud sessions.');
+      return;
+    }
     setBookings(INITIAL_BOOKINGS);
+    setFacilityBusySlots(
+      INITIAL_BOOKINGS.filter((b) => b.status === 'approved').map((b) => ({
+        id: b.id,
+        facilityId: b.facilityId,
+        institutionId: b.institutionId,
+        date: b.date,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        status: 'approved',
+      }))
+    );
     addToast('info', 'Bookings Reset', 'Reservation records have been reset to default demo state.');
   };
 
@@ -2264,23 +2885,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     initialAccessCode?: string;
     notes?: string;
   }): Promise<{ success: boolean; assignment?: FacilityAssignment; error?: string }> => {
+    if (!hasFacilityAuthority(data.facilityId)) {
+      return {
+        success: false,
+        error: `Access Restricted: Only an authorized handler for ${data.facilityName} (or a Super Admin) can assign personnel or configure its code.`,
+      };
+    }
     const activeInst = institutions.find((i) => i.id === institutionId) || institutions[0];
+    const cleanHandlerEmail = data.handlerEmail.trim().toLowerCase();
 
     const existing = facilityAssignments.find(
       (a) =>
         a.facilityId === data.facilityId &&
-        a.handlerUserId === data.handlerUserId &&
+        (a.handlerUserId === data.handlerUserId || a.handlerEmail.trim().toLowerCase() === cleanHandlerEmail) &&
         a.assignmentStatus === 'active'
     );
     if (existing) {
       return { success: false, error: `${data.handlerName} is already actively assigned to ${data.facilityName}.` };
     }
 
-    const assignmentId = `asgn-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`;
+    const assignmentId = getDeterministicAssignmentId(data.facilityId, cleanHandlerEmail);
     let accessCodeHash: string | undefined;
     const trimmedCode = data.initialAccessCode?.trim() || '';
     if (trimmedCode.length >= 4) {
       accessCodeHash = await hashAccessCodeClient(assignmentId, trimmedCode);
+      const tokenHash = await computeFacilityCodeTokenHash(data.facilityId, trimmedCode);
+      setLocalFacilityCodeTokens((prev) => ({
+        ...prev,
+        [tokenHash]: { facilityId: data.facilityId, institutionId: activeInst.id },
+      }));
+      saveFacilityCodeTokenToCloud({
+        id: tokenHash,
+        facilityId: data.facilityId,
+        institutionId: activeInst.id,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.email || activeInst.assignedAdminEmail,
+      }).catch(() => {});
     }
 
     const newAssignment: FacilityAssignment = {
@@ -2290,7 +2930,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       facilityName: data.facilityName,
       handlerUserId: data.handlerUserId,
       handlerName: data.handlerName,
-      handlerEmail: data.handlerEmail,
+      handlerEmail: cleanHandlerEmail,
       assignmentRole: data.assignmentRole,
       assignmentStatus: 'active',
       assignedAt: new Date().toISOString(),
@@ -2300,8 +2940,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       notes: data.notes,
     };
 
-    setFacilityAssignments((prev) => [newAssignment, ...prev]);
+    setFacilityAssignments((prev) => [newAssignment, ...prev.filter((a) => a.id !== assignmentId)]);
     await saveFacilityAssignmentToCloud(newAssignment).catch((e) => console.warn('Cloud sync assignment:', e));
+    syncFacilityAccessIndexDelta({
+      email: cleanHandlerEmail,
+      institutionId: activeInst.id,
+      facilityId: data.facilityId,
+      action: 'grant',
+    }).catch(() => {});
 
     addToast('success', 'Handler Assigned', `${data.handlerName} assigned as ${data.assignmentRole === 'primary' ? 'Primary' : 'Backup'} handler for ${data.facilityName}.`);
     return { success: true, assignment: newAssignment };
@@ -2310,10 +2956,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const revokeFacilityAssignment = async (assignmentId: string): Promise<{ success: boolean; error?: string }> => {
     const target = facilityAssignments.find((a) => a.id === assignmentId);
     if (!target) return { success: false, error: 'Assignment not found.' };
+    if (!hasFacilityAuthority(target.facilityId)) {
+      return { success: false, error: 'Access Restricted: Only an authorized handler for this facility can revoke assignments.' };
+    }
 
     const updated: FacilityAssignment = { ...target, assignmentStatus: 'revoked' as const };
     setFacilityAssignments((prev) => prev.map((a) => (a.id === assignmentId ? updated : a)));
-    saveFacilityAssignmentToCloud(updated).catch((e) => console.warn('Cloud sync revoke assignment:', e));
+    await saveFacilityAssignmentToCloud(updated).catch((e) => console.warn('Cloud sync revoke assignment:', e));
+    syncFacilityAccessIndexDelta({
+      email: target.handlerEmail,
+      institutionId: target.institutionId,
+      facilityId: target.facilityId,
+      action: 'revoke',
+    }).catch(() => {});
 
     setVerifiedFacilitySessions((prev) => {
       const copy = { ...prev };
@@ -2332,9 +2987,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const target = facilityAssignments.find((a) => a.id === assignmentId);
     if (!target) return { success: false, error: 'Assignment not found.' };
+    if (!hasFacilityAuthority(target.facilityId)) {
+      return { success: false, error: 'Access Restricted: Only an authorized handler for this facility can configure or reset its access code.' };
+    }
 
     try {
       const accessCodeHash = await hashAccessCodeClient(target.id, newAccessCode);
+      const tokenHash = await computeFacilityCodeTokenHash(target.facilityId, newAccessCode);
+      setLocalFacilityCodeTokens((prev) => ({
+        ...prev,
+        [tokenHash]: { facilityId: target.facilityId, institutionId: target.institutionId },
+      }));
+      saveFacilityCodeTokenToCloud({
+        id: tokenHash,
+        facilityId: target.facilityId,
+        institutionId: target.institutionId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.email || target.handlerEmail,
+      }).catch(() => {});
+
       const updatedAssignment: FacilityAssignment = {
         ...target,
         accessCodeConfigured: true,
@@ -2363,6 +3034,275 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         error: err instanceof Error ? err.message : 'Failed to hash and save access code.',
       };
     }
+  };
+
+  const setFacilityAccessCode = async (
+    facilityId: string,
+    newAccessCode: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!hasFacilityAuthority(facilityId)) {
+      return { success: false, error: 'Access Restricted: You must handle this facility to set its access code.' };
+    }
+    const cleanCode = newAccessCode.trim();
+    if (cleanCode.length < 4) {
+      return { success: false, error: 'Facility access code must be at least 4 characters.' };
+    }
+    const fac = facilities.find((f) => f.id === facilityId);
+    if (!fac) return { success: false, error: 'Facility not found.' };
+
+    try {
+      const tokenHash = await computeFacilityCodeTokenHash(facilityId, cleanCode);
+      setLocalFacilityCodeTokens((prev) => ({
+        ...prev,
+        [tokenHash]: { facilityId, institutionId: fac.institutionId },
+      }));
+      await saveFacilityCodeTokenToCloud({
+        id: tokenHash,
+        facilityId,
+        institutionId: fac.institutionId,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.email || currentInstitution.assignedAdminEmail,
+      });
+
+      const activeAsgns = facilityAssignments.filter(
+        (a) => a.facilityId === facilityId && a.assignmentStatus === 'active'
+      );
+      for (const asgn of activeAsgns) {
+        const hash = await hashAccessCodeClient(asgn.id, cleanCode);
+        const updated = { ...asgn, accessCodeConfigured: true, accessCodeHash: hash };
+        setFacilityAssignments((prev) => prev.map((x) => (x.id === asgn.id ? updated : x)));
+        saveFacilityAssignmentToCloud(updated).catch(() => {});
+      }
+
+      addToast('success', 'Facility Access Code Updated', `Share this code only with authorized personnel for ${fac.name}.`);
+      return { success: true };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : 'Failed to configure facility code.' };
+    }
+  };
+
+  const unlockFacilityWithAccessCode = async (
+    facilityId: string,
+    accessCode: string
+  ): Promise<{ success: boolean; error?: string; isLocked?: boolean; remainingSeconds?: number; attemptsRemaining?: number }> => {
+    const fac = facilities.find((f) => f.id === facilityId);
+    if (!fac) return { success: false, error: 'Facility not found.' };
+    if (currentRole !== 'super_admin' && fac.institutionId !== institutionId) {
+      return { success: false, error: 'Access Denied: Cross-school facility unlock is not permitted.' };
+    }
+    const trimmedCode = accessCode.trim();
+    if (!trimmedCode) {
+      return { success: false, error: 'Please enter the facility access code.' };
+    }
+
+    const lockoutKey = `unlock_${facilityId}`;
+    const lockout = pinLockoutRef.current[lockoutKey];
+    const now = Date.now();
+    if (lockout && lockout.lockedUntil > now) {
+      const remainingSeconds = Math.ceil((lockout.lockedUntil - now) / 1000);
+      return {
+        success: false,
+        isLocked: true,
+        remainingSeconds,
+        error: `Too many failed attempts. Retry in ${remainingSeconds}s.`,
+      };
+    }
+
+    try {
+      const tokenHash = await computeFacilityCodeTokenHash(facilityId, trimmedCode);
+      let matched = localFacilityCodeTokens[tokenHash]?.facilityId === facilityId;
+
+      if (!matched && auth.currentUser?.emailVerified) {
+        const cloudToken = await verifyFacilityCodeTokenInCloud(facilityId, tokenHash);
+        if (cloudToken && cloudToken.facilityId === facilityId) {
+          matched = true;
+        }
+      }
+
+      if (!matched) {
+        const activeAsgns = facilityAssignments.filter(
+          (a) => a.facilityId === facilityId && a.assignmentStatus === 'active' && a.accessCodeHash
+        );
+        for (const asgn of activeAsgns) {
+          if (asgn.accessCodeHash && (await verifyAccessCodeHashClient(asgn.id, trimmedCode, asgn.accessCodeHash))) {
+            matched = true;
+            break;
+          }
+        }
+      }
+
+      if (!matched) {
+        const nextAttempts = (lockout?.attempts || 0) + 1;
+        const lockedUntil = nextAttempts >= 5 ? now + 60 * 1000 : 0;
+        pinLockoutRef.current[lockoutKey] = { attempts: nextAttempts, lockedUntil };
+        const attemptsRemaining = Math.max(0, 5 - nextAttempts);
+        const msg =
+          lockedUntil > now
+            ? '5 failed code attempts. Facility unlock temporarily locked for 60 seconds.'
+            : `Invalid facility access code. ${attemptsRemaining} attempt(s) remaining.`;
+        addToast('error', 'Invalid Access Code', msg);
+        return {
+          success: false,
+          attemptsRemaining,
+          isLocked: lockedUntil > now,
+          remainingSeconds: lockedUntil > now ? 60 : undefined,
+          error: msg,
+        };
+      }
+
+      delete pinLockoutRef.current[lockoutKey];
+
+      const granteeEmail = (
+        currentUser?.email ||
+        currentInstitution.assignedAdminEmail ||
+        'admin.facilities@ctu.edu.ph'
+      ).trim().toLowerCase();
+      const granteeName = currentUser?.name || currentInstitution.assignedAdminName || 'Authorized Admin';
+      const perm: FacilityAccessPermission = {
+        id: getDeterministicPermissionId(facilityId, granteeEmail),
+        institutionId: fac.institutionId,
+        facilityId: fac.id,
+        facilityName: fac.name,
+        ...(auth.currentUser?.uid ? { granteeUid: auth.currentUser.uid } : {}),
+        granteeEmail,
+        granteeName,
+        grantType: 'access_code_unlock',
+        grantedByEmail: granteeEmail,
+        grantedByName: granteeName,
+        proofTokenHash: tokenHash,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        notes: 'Unlocked via verified facility access code.',
+      };
+
+      setFacilityPermissions((prev) => [perm, ...prev.filter((p) => p.id !== perm.id)]);
+      await saveFacilityPermissionToCloud(perm).catch(() => {});
+      await syncFacilityAccessIndexDelta({
+        email: granteeEmail,
+        institutionId: fac.institutionId,
+        facilityId: fac.id,
+        action: 'grant',
+      }).catch(() => {});
+
+      const sessionObj: VerifiedFacilitySession = {
+        assignmentId: perm.id,
+        facilityId: fac.id,
+        facilityName: fac.name,
+        handlerId: auth.currentUser?.uid || granteeEmail,
+        handlerName: granteeName,
+        handlerEmail: granteeEmail,
+        role: 'permitted',
+        token: tokenHash.slice(0, 24),
+        verifiedAt: new Date().toISOString(),
+        expiresAt: now + 30 * 60 * 1000,
+      };
+      setVerifiedFacilitySessions((prev) => ({ ...prev, [fac.id]: sessionObj }));
+
+      const logEntry: FacilityApprovalLog = {
+        id: `fac-log-${now.toString(36)}`,
+        institutionId: fac.institutionId,
+        facilityId: fac.id,
+        facilityName: fac.name,
+        handlerUserId: auth.currentUser?.uid || granteeEmail,
+        handlerName: granteeName,
+        handlerRole: 'backup',
+        bookingId: 'access-code-unlock',
+        bookingReference: 'CODE-UNLOCK',
+        eventName: 'Facility Access Code Unlock',
+        requesterName: granteeName,
+        decision: 'code_verified',
+        reason: 'Access granted via verified facility access code.',
+        timestamp: new Date(now).toISOString(),
+        formattedTime: new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+        formattedDate: new Date(now).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      };
+      setFacilityApprovalLogs((prev) => [logEntry, ...prev]);
+      saveFacilityApprovalLogToCloud(logEntry).catch(() => {});
+
+      // Refresh scoped bookings for the newly unlocked facility
+      if (auth.currentUser?.emailVerified) {
+        getBookingsFromCloud({
+          isSuperAdmin: currentRole === 'super_admin',
+          authorizedFacilityIds: Array.from(new Set([...authorizedFacilityIds, fac.id])),
+        })
+          .then((cloudB) => {
+            if (cloudB !== null) setBookings(cloudB);
+          })
+          .catch(() => {});
+      }
+
+      addToast('success', 'Facility Unlocked', `Access granted to manage ${fac.name}.`);
+      return { success: true };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : 'Unable to verify access code.' };
+    }
+  };
+
+  const grantFacilityPermission = async (params: {
+    facilityId: string;
+    granteeEmail: string;
+    granteeName: string;
+    notes?: string;
+  }): Promise<{ success: boolean; permission?: FacilityAccessPermission; error?: string }> => {
+    if (!hasFacilityAuthority(params.facilityId)) {
+      return { success: false, error: 'Access Restricted: Only an active handler of this facility can grant permission to another admin or handler.' };
+    }
+    const fac = facilities.find((f) => f.id === params.facilityId);
+    if (!fac) return { success: false, error: 'Facility not found.' };
+    if (currentRole !== 'super_admin' && fac.institutionId !== institutionId) {
+      return { success: false, error: 'Cross-school permission grants are not permitted.' };
+    }
+    const cleanEmail = params.granteeEmail.trim().toLowerCase();
+    if (!isValidEmailAddress(cleanEmail)) {
+      return { success: false, error: 'Please enter a valid institutional email address.' };
+    }
+
+    const perm: FacilityAccessPermission = {
+      id: getDeterministicPermissionId(params.facilityId, cleanEmail),
+      institutionId: fac.institutionId,
+      facilityId: fac.id,
+      facilityName: fac.name,
+      granteeEmail: cleanEmail,
+      granteeName: params.granteeName.trim() || cleanEmail.split('@')[0],
+      grantType: 'handler_permission',
+      grantedByEmail: (currentUser?.email || currentInstitution.assignedAdminEmail || '').toLowerCase(),
+      grantedByName: currentUser?.name || currentInstitution.assignedAdminName || 'Facility Handler',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      notes: params.notes?.trim() || 'Granted direct permission by authorized facility handler.',
+    };
+
+    setFacilityPermissions((prev) => [perm, ...prev.filter((p) => p.id !== perm.id)]);
+    await saveFacilityPermissionToCloud(perm).catch(() => {});
+    syncFacilityAccessIndexDelta({
+      email: cleanEmail,
+      institutionId: fac.institutionId,
+      facilityId: fac.id,
+      action: 'grant',
+    }).catch(() => {});
+
+    addToast('success', 'Permission Granted', `${perm.granteeName} (${perm.granteeEmail}) can now manage ${fac.name}.`);
+    return { success: true, permission: perm };
+  };
+
+  const revokeFacilityPermission = async (permissionId: string): Promise<{ success: boolean; error?: string }> => {
+    const target = facilityPermissions.find((p) => p.id === permissionId);
+    if (!target) return { success: false, error: 'Permission record not found.' };
+    if (!hasFacilityAuthority(target.facilityId)) {
+      return { success: false, error: 'Access Restricted: Only an authorized handler for this facility can revoke permissions.' };
+    }
+
+    const updated: FacilityAccessPermission = { ...target, status: 'revoked' };
+    setFacilityPermissions((prev) => prev.map((p) => (p.id === permissionId ? updated : p)));
+    await saveFacilityPermissionToCloud(updated).catch(() => {});
+    syncFacilityAccessIndexDelta({
+      email: target.granteeEmail,
+      institutionId: target.institutionId,
+      facilityId: target.facilityId,
+      action: 'revoke',
+    }).catch(() => {});
+    addToast('info', 'Permission Revoked', `Delegated access to ${target.facilityName} for ${target.granteeEmail} has been revoked.`);
+    return { success: true };
   };
 
   const createFacilityHandlerAccount = async (data: {
@@ -2463,7 +3403,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'This booking request is already approved.' };
     }
 
-    // Check verified session for this facility
+    // Check verified session or facility authority
+    if (!hasFacilityAuthority(params.facilityId)) {
+      return { success: false, error: 'Access Denied: You are not authorized to approve bookings for this facility.' };
+    }
     const session = verifiedFacilitySessions[params.facilityId];
     if (!session || session.expiresAt < Date.now()) {
       return { success: false, error: 'Facility workspace access expired. Please re-enter access code.' };
@@ -2488,17 +3431,31 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const now = new Date();
     const formattedTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
     const formattedDate = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const roleLabel = session.role === 'primary' ? 'Primary' : session.role === 'permitted' ? 'Permitted' : 'Backup';
+    const logRole: 'primary' | 'backup' = session.role === 'primary' ? 'primary' : 'backup';
 
     const updatedBooking: BookingRequest = {
       ...booking,
       status: 'approved',
       reviewedAt: now.toISOString(),
-      reviewedBy: `${session.handlerName} (${session.role === 'primary' ? 'Primary' : 'Backup'} Facility Handler)`,
+      reviewedBy: `${session.handlerName} (${roleLabel} Facility Handler)`,
       permitReference: permitRef,
       rejectionReason: undefined,
     };
 
     setBookings((prev) => prev.map((b) => (b.id === params.bookingId ? updatedBooking : b)));
+    setFacilityBusySlots((prev) => [
+      {
+        id: updatedBooking.id,
+        facilityId: updatedBooking.facilityId,
+        institutionId: updatedBooking.institutionId,
+        date: updatedBooking.date,
+        startTime: updatedBooking.startTime,
+        endTime: updatedBooking.endTime,
+        status: 'approved',
+      },
+      ...prev.filter((s) => s.id !== updatedBooking.id),
+    ]);
     saveBookingToCloud(updatedBooking).catch((e) => console.warn('Cloud sync approveBookingAsHandler:', e));
 
     // Audit Log Entry
@@ -2509,7 +3466,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       facilityName: booking.facilityName,
       handlerUserId: session.handlerId,
       handlerName: session.handlerName,
-      handlerRole: session.role,
+      handlerRole: logRole,
       bookingId: booking.id,
       bookingReference: booking.referenceNumber,
       eventName: booking.eventName,
@@ -2558,6 +3515,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Rejection reason is required.' };
     }
 
+    if (!hasFacilityAuthority(params.facilityId)) {
+      return { success: false, error: 'Access Denied: You are not authorized to reject bookings for this facility.' };
+    }
     const session = verifiedFacilitySessions[params.facilityId];
     if (!session || session.expiresAt < Date.now()) {
       return { success: false, error: 'Facility workspace access expired. Please re-enter access code.' };
@@ -2566,16 +3526,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const now = new Date();
     const formattedTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
     const formattedDate = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const roleLabel = session.role === 'primary' ? 'Primary' : session.role === 'permitted' ? 'Permitted' : 'Backup';
+    const logRole: 'primary' | 'backup' = session.role === 'primary' ? 'primary' : 'backup';
 
     const updatedBooking: BookingRequest = {
       ...booking,
       status: 'rejected',
       reviewedAt: now.toISOString(),
-      reviewedBy: `${session.handlerName} (${session.role === 'primary' ? 'Primary' : 'Backup'} Facility Handler)`,
+      reviewedBy: `${session.handlerName} (${roleLabel} Facility Handler)`,
       rejectionReason: params.reason.trim(),
     };
 
     setBookings((prev) => prev.map((b) => (b.id === params.bookingId ? updatedBooking : b)));
+    setFacilityBusySlots((prev) => prev.filter((s) => s.id !== params.bookingId));
     saveBookingToCloud(updatedBooking).catch((e) => console.warn('Cloud sync rejectBookingAsHandler:', e));
 
     // Audit Log Entry
@@ -2586,7 +3549,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       facilityName: booking.facilityName,
       handlerUserId: session.handlerId,
       handlerName: session.handlerName,
-      handlerRole: session.role,
+      handlerRole: logRole,
       bookingId: booking.id,
       bookingReference: booking.referenceNumber,
       eventName: booking.eventName,
@@ -2731,7 +3694,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const deleteFacilityHandler = (handlerId: string) => {
     const remaining = facilityHandlers.filter((h) => h.id !== handlerId);
     setFacilityHandlers(remaining);
-    deleteFacilityHandlerFromCloud(handlerId, remaining).catch(() => {});
+    deleteFacilityHandlerFromCloud(handlerId).catch(() => {});
     addToast('warning', 'Personnel Removed', 'Handler privileges revoked.');
   };
 
@@ -3365,12 +4328,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setSelectedFacility,
         allFacilities: facilities,
         institutionFacilities,
+        handledFacilities,
+        lockedFacilities,
+        authorizedFacilityIds,
+        hasFacilityAuthority,
         addFacility,
         updateFacility,
         deleteFacility,
         allBookings: bookings,
         institutionBookings,
+        handledBookings,
         userBookings,
+        facilityBusySlots,
         checkTimeConflict,
         submitBooking,
         approveBooking,
@@ -3435,6 +4404,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         approveBookingAsHandler,
         rejectBookingAsHandler,
         checkHandlerFacilityAccess,
+        facilityPermissions,
+        unlockFacilityWithAccessCode,
+        setFacilityAccessCode,
+        grantFacilityPermission,
+        revokeFacilityPermission,
         // AI Automation & Workflow Builder
         aiAutomationJobs,
         emailDeliveryRecords,

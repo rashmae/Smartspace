@@ -7,44 +7,42 @@ import {
   Shield,
   KeyRound,
   UserCheck,
-  UserX,
+  UserPlus,
   PlusCircle,
   Building2,
-  CalendarCheck,
   Clock,
   AlertTriangle,
   CheckCircle2,
   Lock,
   Unlock,
-  RefreshCw,
   Search,
-  Filter,
-  FileText,
   Eye,
   EyeOff,
-  Sparkles,
-  Info,
-  HelpCircle,
-  Trash2,
-  ChevronRight,
-  ShieldAlert,
-  ArrowRight,
   ClipboardList,
 } from 'lucide-react';
 
 export const FacilityPersonnelManagementView: React.FC = () => {
   const {
+    currentRole,
     currentInstitution,
     institutionFacilities,
     institutionBookings,
     facilityHandlers,
     facilityAssignments,
+    facilityPermissions,
     facilityApprovalLogs,
+    hasFacilityAuthority,
+    handledFacilities,
+    lockedFacilities,
     createFacilityHandlerAccount,
     updateFacilityHandlerStatus,
     assignFacilityHandler,
     revokeFacilityAssignment,
     resetFacilityAccessCode,
+    unlockFacilityWithAccessCode,
+    setFacilityAccessCode,
+    grantFacilityPermission,
+    revokeFacilityPermission,
     addToast,
   } = useApp();
 
@@ -75,6 +73,33 @@ export const FacilityPersonnelManagementView: React.FC = () => {
   const [showResetCode, setShowResetCode] = useState(false);
   const [isSubmittingCode, setIsSubmittingCode] = useState(false);
 
+  // Unlock Other School Facility Modal
+  const [unlockFacilityTarget, setUnlockFacilityTarget] = useState<Facility | null>(null);
+  const [unlockCodeInput, setUnlockCodeInput] = useState('');
+  const [showUnlockCode, setShowUnlockCode] = useState(false);
+  const [isUnlockingFacility, setIsUnlockingFacility] = useState(false);
+
+  // Set Facility-Wide Code & Delegate Permission Modal
+  const [accessFacilityTarget, setAccessFacilityTarget] = useState<Facility | null>(null);
+  const [facilityWideCodeInput, setFacilityWideCodeInput] = useState('');
+  const [showFacilityWideCode, setShowFacilityWideCode] = useState(false);
+  const [isSavingFacilityCode, setIsSavingFacilityCode] = useState(false);
+  const [granteeNameInput, setGranteeNameInput] = useState('');
+  const [granteeEmailInput, setGranteeEmailInput] = useState('');
+  const [granteeNotesInput, setGranteeNotesInput] = useState('');
+  const [isGrantingPermission, setIsGrantingPermission] = useState(false);
+
+  const isSuperAdmin = currentRole === 'super_admin';
+  const assignableFacilities = isSuperAdmin ? institutionFacilities : handledFacilities;
+
+  // Strictly scope personnel, assignments, permissions, and audit logs to active institution & authority
+  const instHandlers = facilityHandlers.filter((h) => h.institutionId === currentInstitution.id);
+  const instAssignments = facilityAssignments.filter((a) => a.institutionId === currentInstitution.id);
+  const instPermissions = facilityPermissions.filter((p) => p.institutionId === currentInstitution.id);
+  const instApprovalLogs = facilityApprovalLogs.filter(
+    (l) => l.institutionId === currentInstitution.id && (isSuperAdmin || hasFacilityAuthority(l.facilityId))
+  );
+
   // Filter facilities of current institution
   const facilities = institutionFacilities.filter((f) => {
     if (selectedFacilityFilter !== 'all' && f.id !== selectedFacilityFilter) return false;
@@ -85,20 +110,43 @@ export const FacilityPersonnelManagementView: React.FC = () => {
     return true;
   });
 
-  // Calculate pending requests count for a facility
+  // Calculate pending requests count for a facility (only meaningful when user has authority)
   const getPendingCount = (facilityId: string) => {
+    if (!isSuperAdmin && !hasFacilityAuthority(facilityId)) return 0;
     return institutionBookings.filter((b) => b.facilityId === facilityId && b.status === 'pending').length;
   };
 
   // Get active assignments for a facility
   const getFacilityAssignments = (facilityId: string) => {
-    return facilityAssignments.filter((a) => a.facilityId === facilityId && a.assignmentStatus === 'active');
+    return instAssignments.filter((a) => a.facilityId === facilityId && a.assignmentStatus === 'active');
   };
 
-  // Open Assign Modal
+  // Get active delegated permissions for a facility
+  const getFacilityPermissions = (facilityId: string) => {
+    return instPermissions.filter((p) => p.facilityId === facilityId && p.status === 'active');
+  };
+
+  // Open Assign Modal (restricted to facilities the user has authority over)
   const openAssignModal = (facility?: Facility) => {
-    setSelectedFacilityForAssign(facility || facilities[0] || null);
-    setAssignHandlerId(facilityHandlers[0]?.id || '');
+    const defaultFac = facility || assignableFacilities[0] || null;
+    if (!defaultFac) {
+      addToast(
+        'warning',
+        'No Handled Facilities',
+        'Unlock a school facility with its access code or receive handler permission before assigning personnel.'
+      );
+      return;
+    }
+    if (!isSuperAdmin && !hasFacilityAuthority(defaultFac.id)) {
+      addToast(
+        'error',
+        'Facility Locked',
+        `You do not handle ${defaultFac.name}. Enter its access code or ask its current handler for permission.`
+      );
+      return;
+    }
+    setSelectedFacilityForAssign(defaultFac);
+    setAssignHandlerId(instHandlers[0]?.id || '');
     setAssignRole('primary');
     setAssignAccessCode('');
     setAssignNotes('');
@@ -113,7 +161,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
       return;
     }
 
-    const handler = facilityHandlers.find((h) => h.id === assignHandlerId);
+    const handler = instHandlers.find((h) => h.id === assignHandlerId);
     if (!handler) return;
 
     const res = await assignFacilityHandler({
@@ -129,6 +177,8 @@ export const FacilityPersonnelManagementView: React.FC = () => {
 
     if (res.success) {
       setIsAssignModalOpen(false);
+    } else if (res.error) {
+      addToast('error', 'Assignment Blocked', res.error);
     }
   };
 
@@ -174,6 +224,62 @@ export const FacilityPersonnelManagementView: React.FC = () => {
       setIsResetCodeModalOpen(false);
       setNewAccessCodeInput('');
       setTargetAssignmentForReset(null);
+    } else if (res.error) {
+      addToast('error', 'Update Blocked', res.error);
+    }
+  };
+
+  // Handle Unlock Other School Facility
+  const handleUnlockFacilitySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unlockFacilityTarget || !unlockCodeInput.trim()) return;
+    setIsUnlockingFacility(true);
+    const res = await unlockFacilityWithAccessCode(unlockFacilityTarget.id, unlockCodeInput.trim());
+    setIsUnlockingFacility(false);
+    if (res.success) {
+      setUnlockFacilityTarget(null);
+      setUnlockCodeInput('');
+    }
+  };
+
+  // Handle Set Facility-Wide Code
+  const handleSaveFacilityWideCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessFacilityTarget || facilityWideCodeInput.trim().length < 4) {
+      addToast('error', 'Invalid Code', 'Access code must be at least 4 characters.');
+      return;
+    }
+    setIsSavingFacilityCode(true);
+    const res = await setFacilityAccessCode(accessFacilityTarget.id, facilityWideCodeInput.trim());
+    setIsSavingFacilityCode(false);
+    if (res.success) {
+      setFacilityWideCodeInput('');
+    } else if (res.error) {
+      addToast('error', 'Failed', res.error);
+    }
+  };
+
+  // Handle Grant Handler-to-Handler Permission
+  const handleGrantPermissionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessFacilityTarget || !granteeEmailInput.trim()) {
+      addToast('error', 'Email Required', 'Enter the recipient administrator or handler email.');
+      return;
+    }
+    setIsGrantingPermission(true);
+    const res = await grantFacilityPermission({
+      facilityId: accessFacilityTarget.id,
+      granteeEmail: granteeEmailInput.trim(),
+      granteeName: granteeNameInput.trim() || granteeEmailInput.trim().split('@')[0],
+      notes: granteeNotesInput.trim() || undefined,
+    });
+    setIsGrantingPermission(false);
+    if (res.success) {
+      setGranteeNameInput('');
+      setGranteeEmailInput('');
+      setGranteeNotesInput('');
+    } else if (res.error) {
+      addToast('error', 'Permission Denied', res.error);
     }
   };
 
@@ -197,7 +303,21 @@ export const FacilityPersonnelManagementView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
+            {!isSuperAdmin && lockedFacilities.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUnlockFacilityTarget(lockedFacilities[0]);
+                  setUnlockCodeInput('');
+                }}
+                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Unlock School Facility</span>
+              </button>
+            )}
             <button
+              type="button"
               onClick={() => setIsCreateHandlerModalOpen(true)}
               className="px-4 py-2.5 bg-white text-purple-900 hover:bg-purple-50 font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer"
             >
@@ -205,8 +325,10 @@ export const FacilityPersonnelManagementView: React.FC = () => {
               <span>New Personnel Account</span>
             </button>
             <button
+              type="button"
               onClick={() => openAssignModal()}
-              className="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer border border-purple-400/40"
+              disabled={!isSuperAdmin && handledFacilities.length === 0}
+              className="px-4 py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl transition-all shadow-md flex items-center gap-2 cursor-pointer border border-purple-400/40"
             >
               <UserCheck className="w-4 h-4" />
               <span>Assign Facility</span>
@@ -267,7 +389,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Personnel Directory ({facilityHandlers.length})</span>
+            <span>Personnel Directory ({instHandlers.length})</span>
           </button>
           <button
             onClick={() => setViewMode('audit')}
@@ -314,23 +436,33 @@ export const FacilityPersonnelManagementView: React.FC = () => {
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4">
             {facilities.map((fac) => {
+              const hasAuth = isSuperAdmin || hasFacilityAuthority(fac.id);
               const assignments = getFacilityAssignments(fac.id);
               const primary = assignments.find((a) => a.assignmentRole === 'primary');
               const backups = assignments.filter((a) => a.assignmentRole === 'backup');
+              const delegatedPerms = getFacilityPermissions(fac.id);
               const pendingReqs = getPendingCount(fac.id);
 
               return (
                 <div
                   key={fac.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-purple-200 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+                  className={`bg-white rounded-2xl border p-5 shadow-xs transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-5 ${
+                    hasAuth ? 'border-slate-200 hover:border-purple-200' : 'border-amber-200/80 bg-slate-50/40'
+                  }`}
                 >
                   {/* Left: Facility Info */}
                   <div className="flex items-start gap-4 lg:w-1/3">
-                    <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-700 border border-purple-100 flex items-center justify-center shrink-0">
-                      <Building2 className="w-6 h-6" />
+                    <div
+                      className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+                        hasAuth
+                          ? 'bg-purple-50 text-purple-700 border-purple-100'
+                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}
+                    >
+                      {hasAuth ? <Building2 className="w-6 h-6" /> : <Lock className="w-6 h-6" />}
                     </div>
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-sm font-black text-slate-900">{fac.name}</h3>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                           {fac.type}
@@ -339,98 +471,58 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                       <p className="text-xs text-slate-500">
                         {fac.building} · {fac.floor} · {fac.capacity} seats
                       </p>
-                      <div className="flex items-center gap-2 pt-1">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            pendingReqs > 0
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          }`}
-                        >
-                          <Clock className="w-3 h-3" />
-                          <span>{pendingReqs} Pending Booking{pendingReqs !== 1 ? 's' : ''}</span>
-                        </span>
+                      <div className="flex items-center gap-2 pt-1 flex-wrap">
+                        {hasAuth ? (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              pendingReqs > 0
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            }`}
+                          >
+                            <Clock className="w-3 h-3" />
+                            <span>{pendingReqs} Pending Booking{pendingReqs !== 1 ? 's' : ''}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                            <Lock className="w-3 h-3" />
+                            <span>Managed by Other Personnel · Locked</span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* Center: Handlers Assignment Details */}
-                  <div className="lg:w-1/2 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-100">
-                    {/* Primary Handler */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-purple-700">
-                          Primary Reviewer
-                        </span>
-                        {primary && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-100 text-purple-800">
-                            Authorized
-                          </span>
-                        )}
-                      </div>
-
-                      {primary ? (
-                        <div className="space-y-0.5 pt-0.5">
-                          <p className="text-xs font-black text-slate-900">{primary.handlerName}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{primary.handlerEmail}</p>
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-                              <KeyRound className="w-3 h-3" />
-                              <span>Code Active</span>
+                  {hasAuth ? (
+                    <div className="lg:w-1/2 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-100">
+                        {/* Primary Handler */}
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-purple-700">
+                              Primary Reviewer
                             </span>
-                            <button
-                              onClick={() => {
-                                setTargetAssignmentForReset(primary);
-                                setNewAccessCodeInput('');
-                                setIsResetCodeModalOpen(true);
-                              }}
-                              className="text-[10px] font-bold text-purple-700 hover:text-purple-900 underline cursor-pointer"
-                            >
-                              Reset Code
-                            </button>
-                            <button
-                              onClick={() => revokeFacilityAssignment(primary.id)}
-                              className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer ml-auto"
-                              title="Revoke Assignment"
-                            >
-                              Revoke
-                            </button>
+                            {primary && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-purple-100 text-purple-800">
+                                Authorized
+                              </span>
+                            )}
                           </div>
-                        </div>
-                      ) : (
-                        <div className="py-2 text-xs text-slate-400 italic flex items-center justify-between">
-                          <span>Unassigned</span>
-                          <button
-                            onClick={() => openAssignModal(fac)}
-                            className="text-[11px] font-bold text-purple-700 hover:underline cursor-pointer not-italic"
-                          >
-                            + Assign
-                          </button>
-                        </div>
-                      )}
-                    </div>
 
-                    {/* Backup Handler(s) */}
-                    <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-slate-200/80 sm:pl-3 pt-2 sm:pt-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700">
-                          Backup Reviewer(s)
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          {backups.length} Designated
-                        </span>
-                      </div>
-
-                      {backups.length > 0 ? (
-                        <div className="space-y-2 pt-0.5">
-                          {backups.map((b) => (
-                            <div key={b.id} className="space-y-0.5 border-b border-slate-200/50 pb-1.5 last:border-0 last:pb-0">
-                              <p className="text-xs font-bold text-slate-800">{b.handlerName}</p>
-                              <p className="text-[11px] text-slate-500 truncate">{b.handlerEmail}</p>
-                              <div className="flex items-center gap-2 pt-0.5">
+                          {primary ? (
+                            <div className="space-y-0.5 pt-0.5">
+                              <p className="text-xs font-black text-slate-900">{primary.handlerName}</p>
+                              <p className="text-[11px] text-slate-500 truncate">{primary.handlerEmail}</p>
+                              <div className="flex items-center gap-2 pt-1">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+                                  <KeyRound className="w-3 h-3" />
+                                  <span>Code Active</span>
+                                </span>
                                 <button
+                                  type="button"
                                   onClick={() => {
-                                    setTargetAssignmentForReset(b);
+                                    setTargetAssignmentForReset(primary);
                                     setNewAccessCodeInput('');
                                     setIsResetCodeModalOpen(true);
                                   }}
@@ -439,43 +531,166 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                                   Reset Code
                                 </button>
                                 <button
-                                  onClick={() => revokeFacilityAssignment(b.id)}
+                                  type="button"
+                                  onClick={() => revokeFacilityAssignment(primary.id)}
                                   className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer ml-auto"
+                                  title="Revoke Assignment"
                                 >
                                   Revoke
                                 </button>
                               </div>
                             </div>
-                          ))}
+                          ) : (
+                            <div className="py-2 text-xs text-slate-400 italic flex items-center justify-between">
+                              <span>Unassigned</span>
+                              <button
+                                type="button"
+                                onClick={() => openAssignModal(fac)}
+                                className="text-[11px] font-bold text-purple-700 hover:underline cursor-pointer not-italic"
+                              >
+                                + Assign
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      ) : (
-                        <div className="py-2 text-xs text-slate-400 italic flex items-center justify-between">
-                          <span>No Backup</span>
-                          <button
-                            onClick={() => {
-                              setSelectedFacilityForAssign(fac);
-                              setAssignHandlerId(facilityHandlers[0]?.id || '');
-                              setAssignRole('backup');
-                              setIsAssignModalOpen(true);
-                            }}
-                            className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer not-italic"
-                          >
-                            + Add Backup
-                          </button>
+
+                        {/* Backup Handler(s) */}
+                        <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-slate-200/80 sm:pl-3 pt-2 sm:pt-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700">
+                              Backup Reviewer(s)
+                            </span>
+                            <span className="text-[10px] font-semibold text-slate-400">
+                              {backups.length} Designated
+                            </span>
+                          </div>
+
+                          {backups.length > 0 ? (
+                            <div className="space-y-2 pt-0.5">
+                              {backups.map((b) => (
+                                <div key={b.id} className="space-y-0.5 border-b border-slate-200/50 pb-1.5 last:border-0 last:pb-0">
+                                  <p className="text-xs font-bold text-slate-800">{b.handlerName}</p>
+                                  <p className="text-[11px] text-slate-500 truncate">{b.handlerEmail}</p>
+                                  <div className="flex items-center gap-2 pt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTargetAssignmentForReset(b);
+                                        setNewAccessCodeInput('');
+                                        setIsResetCodeModalOpen(true);
+                                      }}
+                                      className="text-[10px] font-bold text-purple-700 hover:text-purple-900 underline cursor-pointer"
+                                    >
+                                      Reset Code
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => revokeFacilityAssignment(b.id)}
+                                      className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer ml-auto"
+                                    >
+                                      Revoke
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="py-2 text-xs text-slate-400 italic flex items-center justify-between">
+                              <span>No Backup</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedFacilityForAssign(fac);
+                                  setAssignHandlerId(instHandlers[0]?.id || '');
+                                  setAssignRole('backup');
+                                  setIsAssignModalOpen(true);
+                                }}
+                                className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer not-italic"
+                              >
+                                + Add Backup
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {delegatedPerms.length > 0 && (
+                        <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                            Permitted Personnel:
+                          </span>
+                          {delegatedPerms.map((perm) => (
+                            <span
+                              key={perm.id}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white border border-emerald-200 text-slate-800 px-2 py-0.5 rounded-lg"
+                            >
+                              <span>{perm.granteeName}</span>
+                              <span className="text-slate-400 font-normal">({perm.granteeEmail})</span>
+                              <button
+                                type="button"
+                                onClick={() => revokeFacilityPermission(perm.id)}
+                                className="text-rose-600 hover:text-rose-800 ml-1 cursor-pointer"
+                                title="Revoke delegated permission"
+                              >
+                                Revoke
+                              </button>
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="lg:w-1/2 bg-amber-50/60 p-4 rounded-xl border border-amber-200/80 space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs font-black text-amber-900">
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Handler-Isolated Facility ({primary?.handlerName || 'Other School Handler'})</span>
+                      </div>
+                      <p className="text-[11px] text-amber-900/80 leading-relaxed">
+                        Booking queues, approval controls, and personnel credentials are hidden because you are not assigned to this venue. Enter the facility access code or ask {primary?.handlerName || 'an active handler'} to grant you permission.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Right: Actions */}
                   <div className="flex lg:flex-col items-center justify-end gap-2 shrink-0">
-                    <button
-                      onClick={() => openAssignModal(fac)}
-                      className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs rounded-xl transition-colors cursor-pointer border border-purple-200 flex items-center gap-1.5"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Configure</span>
-                    </button>
+                    {hasAuth ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openAssignModal(fac)}
+                          className="w-full px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs rounded-xl transition-colors cursor-pointer border border-purple-200 flex items-center justify-center gap-1.5"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Configure</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccessFacilityTarget(fac);
+                            setFacilityWideCodeInput('');
+                            setGranteeNameInput('');
+                            setGranteeEmailInput('');
+                            setGranteeNotesInput('');
+                          }}
+                          className="w-full px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl transition-colors cursor-pointer border border-emerald-200 flex items-center justify-center gap-1.5"
+                        >
+                          <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Code &amp; Permit</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUnlockFacilityTarget(fac);
+                          setUnlockCodeInput('');
+                        }}
+                        className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                      >
+                        <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Unlock with Code</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -517,9 +732,15 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {facilityHandlers.map((handler) => {
-                  const assigned = facilityAssignments.filter(
+                {instHandlers.map((handler) => {
+                  const assigned = instAssignments.filter(
                     (a) => a.handlerUserId === handler.id && a.assignmentStatus === 'active'
+                  );
+                  const permitted = instPermissions.filter(
+                    (p) =>
+                      p.status === 'active' &&
+                      p.granteeEmail.toLowerCase() === handler.email.toLowerCase() &&
+                      !assigned.some((a) => a.facilityId === p.facilityId)
                   );
 
                   return (
@@ -540,7 +761,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                         {handler.phone && <span className="block text-[11px] text-slate-400">{handler.phone}</span>}
                       </td>
                       <td className="py-3.5 px-4">
-                        {assigned.length > 0 ? (
+                        {assigned.length > 0 || permitted.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {assigned.map((asgn) => (
                               <span
@@ -552,6 +773,14 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                                 }`}
                               >
                                 {asgn.facilityName} ({asgn.assignmentRole})
+                              </span>
+                            ))}
+                            {permitted.map((perm) => (
+                              <span
+                                key={perm.id}
+                                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              >
+                                {perm.facilityName} (permitted)
                               </span>
                             ))}
                           </div>
@@ -573,16 +802,19 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <button
+                            type="button"
+                            disabled={!isSuperAdmin && handledFacilities.length === 0}
                             onClick={() => {
                               openAssignModal();
                               setAssignHandlerId(handler.id);
                             }}
-                            className="font-bold text-purple-700 hover:text-purple-900 cursor-pointer"
+                            className="font-bold text-purple-700 hover:text-purple-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             Assign Venue
                           </button>
                           <span className="text-slate-300">·</span>
                           <button
+                            type="button"
                             onClick={() =>
                               updateFacilityHandlerStatus(
                                 handler.id,
@@ -619,7 +851,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
               </p>
             </div>
             <span className="text-xs font-bold px-2.5 py-1 bg-purple-100 text-purple-800 rounded-lg">
-              {facilityApprovalLogs.length} Logged Events
+              {instApprovalLogs.length} Logged Events
             </span>
           </div>
 
@@ -635,7 +867,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {facilityApprovalLogs.map((log) => (
+                {instApprovalLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
                       <span className="font-bold text-slate-900">{log.formattedTime}</span>
@@ -728,12 +960,12 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                   id="assign-target-facility"
                   value={selectedFacilityForAssign?.id || ''}
                   onChange={(e) => {
-                    const f = institutionFacilities.find((fac) => fac.id === e.target.value);
+                    const f = assignableFacilities.find((fac) => fac.id === e.target.value);
                     if (f) setSelectedFacilityForAssign(f);
                   }}
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 >
-                  {institutionFacilities.map((f) => (
+                  {assignableFacilities.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name} ({f.building})
                     </option>
@@ -749,7 +981,7 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                   onChange={(e) => setAssignHandlerId(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 >
-                  {facilityHandlers.map((h) => (
+                  {instHandlers.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.fullName} — {h.titleOrDesignation} ({h.email})
                     </option>
@@ -1072,6 +1304,259 @@ export const FacilityPersonnelManagementView: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* MODAL: UNLOCK OTHER SCHOOL FACILITY WITH ACCESS CODE          */}
+      {/* ------------------------------------------------------------- */}
+      {unlockFacilityTarget && (
+        <div
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setUnlockFacilityTarget(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="personnel-unlock-facility-title"
+            className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                  <Unlock className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="personnel-unlock-facility-title" className="text-base font-black text-slate-900">
+                    Unlock School Facility
+                  </h3>
+                  <p className="text-xs text-slate-600">{currentInstitution.shortName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUnlockFacilityTarget(null)}
+                aria-label="Close unlock facility modal"
+                className="text-slate-600 hover:text-slate-900 cursor-pointer font-bold text-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleUnlockFacilitySubmit} className="space-y-4">
+              <div>
+                <label htmlFor="personnel-unlock-facility-select" className="block text-xs font-bold text-slate-700 mb-1">
+                  Locked Facility
+                </label>
+                <select
+                  id="personnel-unlock-facility-select"
+                  value={unlockFacilityTarget.id}
+                  onChange={(e) => {
+                    const f = lockedFacilities.find((item) => item.id === e.target.value);
+                    if (f) setUnlockFacilityTarget(f);
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  {lockedFacilities.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} ({f.building})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="personnel-unlock-code-input" className="block text-xs font-bold text-slate-700 mb-1">
+                  Facility Access Code
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="personnel-unlock-code-input"
+                    type={showUnlockCode ? 'text' : 'password'}
+                    required
+                    placeholder="Enter facility access code..."
+                    value={unlockCodeInput}
+                    onChange={(e) => setUnlockCodeInput(e.target.value)}
+                    className="w-full pl-9 pr-9 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUnlockCode(!showUnlockCode)}
+                    aria-label={showUnlockCode ? 'Hide code' : 'Show code'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 cursor-pointer"
+                  >
+                    {showUnlockCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setUnlockFacilityTarget(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUnlockingFacility || !unlockCodeInput.trim()}
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                >
+                  {isUnlockingFacility ? 'Verifying...' : 'Verify & Unlock'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* MODAL: FACILITY ACCESS CODE & DELEGATED PERMISSION CONTROL    */}
+      {/* ------------------------------------------------------------- */}
+      {accessFacilityTarget && (
+        <div
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAccessFacilityTarget(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="personnel-access-control-title"
+            className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <KeyRound className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 id="personnel-access-control-title" className="text-base font-black text-slate-900">
+                    Code &amp; Permission — {accessFacilityTarget.name}
+                  </h3>
+                  <p className="text-xs text-slate-600">Set facility code or permit another {currentInstitution.shortName} handler/admin</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAccessFacilityTarget(null)}
+                aria-label="Close code and permission modal"
+                className="text-slate-600 hover:text-slate-900 cursor-pointer font-bold text-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Section 1: Facility Access Code */}
+            <form onSubmit={handleSaveFacilityWideCode} className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div>
+                <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">Set / Update Facility Access Code</h4>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  Any {currentInstitution.shortName} admin or handler who knows this code can unlock and manage {accessFacilityTarget.name}.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showFacilityWideCode ? 'text' : 'password'}
+                    placeholder="New facility access code (min. 4 chars)"
+                    value={facilityWideCodeInput}
+                    onChange={(e) => setFacilityWideCodeInput(e.target.value)}
+                    className="w-full pl-8 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowFacilityWideCode(!showFacilityWideCode)}
+                    aria-label={showFacilityWideCode ? 'Hide code' : 'Show code'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                  >
+                    {showFacilityWideCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSavingFacilityCode || facilityWideCodeInput.trim().length < 4}
+                  className="px-4 py-2 bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl cursor-pointer shrink-0"
+                >
+                  {isSavingFacilityCode ? 'Saving...' : 'Save Code'}
+                </button>
+              </div>
+            </form>
+
+            {/* Section 2: Permit Another School Handler / Admin */}
+            <form onSubmit={handleGrantPermissionSubmit} className="space-y-3 p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200">
+              <div>
+                <h4 className="text-xs font-black text-emerald-950 uppercase tracking-wider">Permit Another {currentInstitution.shortName} Handler or Admin</h4>
+                <p className="text-[11px] text-emerald-900/80 mt-0.5">
+                  Directly authorize a colleague at your school to manage {accessFacilityTarget.name} without sharing the facility code.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  placeholder="Colleague Full Name"
+                  value={granteeNameInput}
+                  onChange={(e) => setGranteeNameInput(e.target.value)}
+                  className="px-3 py-2 text-xs bg-white border border-emerald-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+                <input
+                  type="email"
+                  required
+                  placeholder="Institutional Email"
+                  value={granteeEmailInput}
+                  onChange={(e) => setGranteeEmailInput(e.target.value)}
+                  className="px-3 py-2 text-xs bg-white border border-emerald-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Permission note (optional)"
+                value={granteeNotesInput}
+                onChange={(e) => setGranteeNotesInput(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-white border border-emerald-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isGrantingPermission || !granteeEmailInput.trim()}
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  {isGrantingPermission ? 'Granting...' : 'Grant Permission'}
+                </button>
+              </div>
+            </form>
+
+            {getFacilityPermissions(accessFacilityTarget.id).length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Active Delegated Permissions</h4>
+                <div className="space-y-1.5">
+                  {getFacilityPermissions(accessFacilityTarget.id).map((perm) => (
+                    <div key={perm.id} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                      <div>
+                        <span className="font-bold text-slate-900">{perm.granteeName}</span>
+                        <span className="text-slate-500 ml-1.5">({perm.granteeEmail})</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => revokeFacilityPermission(perm.id)}
+                        className="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
