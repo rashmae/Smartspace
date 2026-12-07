@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useRouter } from '../router/RouterContext';
 import { useApp } from '../context/AppContext';
-import SmartSpaceLogo from '../components/SmartSpaceLogo';
+import SmartSpaceLogo, { SmartSpaceMark } from '../components/SmartSpaceLogo';
+import PushpinTearFooter from '../components/ui/pushpin-tear-footer';
+import FaqSection, { FaqSectionData } from '../components/ui/faq-scroller';
 import { CustomCursor } from '../components/landing/CustomCursor';
 import { LandingNav } from '../components/landing/LandingNav';
 import { HeroCinema } from '../components/landing/HeroCinema';
@@ -49,8 +51,6 @@ import {
   QrCode,
   Search,
   Lock,
-  ChevronDown,
-  ChevronUp,
   MapPin,
 } from 'lucide-react';
 
@@ -96,8 +96,6 @@ export const PublicMarketingPortal: React.FC = () => {
   // Interactive Product Interface Showcase state
   const [activeShowcaseTab, setActiveShowcaseTab] = useState<'directory' | 'calendar' | 'approval' | 'reports'>('directory');
 
-  // FAQ Accordion state
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [quickPilotNote, setQuickPilotNote] = useState<string | null>(null);
 
 
@@ -316,26 +314,75 @@ export const PublicMarketingPortal: React.FC = () => {
 
   const faqs = [
     {
+      id: 'q1',
+      topic: 'Conflict Prevention',
+      icon: 'calendar' as const,
       q: 'How does SmartSpace help prevent double bookings across university venues?',
       a: 'SmartSpace checks submitted date and time blocks against existing pending or approved reservations for the same facility, helping campus administrators spot and block overlapping schedule requests before approval.',
     },
     {
+      id: 'q2',
+      topic: 'Cross-Campus Access',
+      icon: 'users' as const,
       q: 'Can student organizations request facilities across participating institutions?',
       a: 'Each subscribing institution defines its own booking clearance policy (such as host college dean endorsement or recognized student council clearance) and chooses whether spaces are open to internal or cross-campus requests.',
     },
     {
+      id: 'q3',
+      topic: 'Gate & Venue Access',
+      icon: 'qrcode' as const,
       q: 'How are physical campus gates and keys managed on event day?',
       a: 'Once an institutional administrator approves a reservation, SmartSpace generates a digital QR Gate Pass reference tied to that booking record so campus security and building custodians can inspect booking details at the venue.',
     },
     {
+      id: 'q4',
+      topic: 'Governance Rules',
+      icon: 'sliders' as const,
       q: 'What equipment and operating constraints can administrators set?',
       a: 'Institutional administrators can configure advance booking rules, required endorsement notes, maximum room capacities, equipment lists, and operating hours per facility.',
     },
     {
+      id: 'q5',
+      topic: 'Campus Onboarding',
+      icon: 'building' as const,
       q: 'How can a university or college onboard with SmartSpace?',
       a: 'Higher education institutions can request a guided pilot walkthrough or submit an institutional registration inquiry. Our team configures an evaluation workspace tailored to your approval workflow.',
     },
   ];
+
+  const faqSectionData: FaqSectionData = {
+    eyebrow: 'Common Questions',
+    mainTitle: 'Frequently Asked Questions',
+    mainSubtitle:
+      'Everything university boards, physical plant managers, and student organizations need to know about SmartSpace.',
+    ctaLabel: 'Request institutional walkthrough',
+    rows: [
+      {
+        id: 'faq-row-1',
+        speed: '56s',
+        direction: 'left',
+        faqItems: [faqs[0], faqs[1], faqs[2], faqs[3]].map((item) => ({
+          id: `r1-${item.id}`,
+          question: item.q,
+          answer: item.a,
+          topic: item.topic,
+          icon: item.icon,
+        })),
+      },
+      {
+        id: 'faq-row-2',
+        speed: '50s',
+        direction: 'right',
+        faqItems: [faqs[4], faqs[2], faqs[0], faqs[3]].map((item, idx) => ({
+          id: `r2-${item.id}-${idx}`,
+          question: item.q,
+          answer: item.a,
+          topic: item.topic,
+          icon: item.icon,
+        })),
+      },
+    ],
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1497,74 +1544,11 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         {/* 11. FREQUENTLY ASKED QUESTIONS (#faq)                         */}
         {/* ------------------------------------------------------------- */}
-        <section id="faq" className="py-24 lg:py-32 bg-white border-b border-slate-200">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            <div className="text-center space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                Common Questions
-              </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                Everything university boards, physical plant managers, and student organizations need to know about SmartSpace.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {faqs.map((faq, idx) => {
-                const isExpanded = openFaq === idx;
-                return (
-                  <div
-                    key={idx}
-                    className="bg-slate-50/70 rounded-2xl border border-slate-200 overflow-hidden transition-colors"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() => setOpenFaq(isExpanded ? null : idx)}
-                      className="w-full p-6 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-slate-100/70 transition-colors"
-                    >
-                      <span className="text-sm sm:text-base font-bold text-slate-900">{faq.q}</span>
-                      {isExpanded ? (
-                        <ChevronUp className="w-4 h-4 text-[#0077C8] shrink-0" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-                      )}
-                    </button>
-                    <AnimatePresence initial={false}>
-                      {isExpanded && (
-                        <motion.div
-                          key="faq-body"
-                          initial={
-                            shouldReduceMotion
-                              ? { opacity: 0 }
-                              : { opacity: 0, height: 0 }
-                          }
-                          animate={
-                            shouldReduceMotion
-                              ? { opacity: 1 }
-                              : { opacity: 1, height: 'auto' }
-                          }
-                          exit={
-                            shouldReduceMotion
-                              ? { opacity: 0 }
-                              : { opacity: 0, height: 0 }
-                          }
-                          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-6 pb-6 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-200/70 pt-4 font-normal bg-white">
-                            {faq.a}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        <section id="faq" className="py-24 lg:py-32 bg-white border-b border-slate-200 overflow-hidden">
+          <FaqSection
+            data={faqSectionData}
+            onContactClick={() => navigate('/request-demo')}
+          />
         </section>
 
         {/* ------------------------------------------------------------- */}
@@ -1613,245 +1597,118 @@ export const PublicMarketingPortal: React.FC = () => {
         </main>
 
         {/* ------------------------------------------------------------- */}
-        {/* 13. OFFICIAL SMART SPACE B2B SAAS FOOTER                      */}
+        {/* 13. OFFICIAL SMART SPACE INTERACTIVE PUSHPIN TEAR FOOTER      */}
         {/* ------------------------------------------------------------- */}
-        <footer className="bg-white border-t border-slate-200 py-14 text-xs text-slate-600">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
-              <div className="space-y-3 max-w-sm">
-                <SmartSpaceLogo size={36} showTagline={true} />
-                <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                  Cloud-based multi-university facility booking and resource management SaaS platform. Book It, Track It, Use It.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-10 text-xs">
-                <div className="space-y-2.5">
-                  <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
-                    Portals
-                  </span>
-                  <a
-                    href="/access"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/access');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Access Gateway
-                  </a>
-                  <a
-                    href="/user/login"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/user/login');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    End-User Portal
-                  </a>
-                  <a
-                    href="/university/login"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/university/login');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    University Admin Portal
-                  </a>
-                  <a
-                    href="/superadmin/login"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/superadmin/login');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Super Admin Portal
-                  </a>
-                </div>
-
-                <div className="space-y-2.5">
-                  <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
-                    Explore
-                  </span>
-                  <a
-                    href="/#facilities-catalog"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('facilities-catalog');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Campus Facilities
-                  </a>
-                  <a
-                    href="/#features"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('features');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Platform Features
-                  </a>
-                  <a
-                    href="/#how-it-works"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('how-it-works');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    How It Works
-                  </a>
-                  <a
-                    href="/#universities"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('universities');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Universities
-                  </a>
-                  <a
-                    href="/#pricing"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection('pricing');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Pricing Matrix
-                  </a>
-                  <a
-                    href="/request-demo"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/request-demo');
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Request Demo
-                  </a>
-                </div>
-
-                <div className="space-y-2.5">
-                  <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
-                    Legal &amp; Trust
-                  </span>
-                  <a
-                    href={BUSINESS_CONFIG.legalRoutes.privacy}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(BUSINESS_CONFIG.legalRoutes.privacy);
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Privacy Policy
-                  </a>
-                  <a
-                    href={BUSINESS_CONFIG.legalRoutes.terms}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(BUSINESS_CONFIG.legalRoutes.terms);
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Terms &amp; Conditions
-                  </a>
-                  <a
-                    href={BUSINESS_CONFIG.legalRoutes.cookies}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(BUSINESS_CONFIG.legalRoutes.cookies);
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Cookie &amp; Storage Policy
-                  </a>
-                  <a
-                    href={BUSINESS_CONFIG.legalRoutes.refunds}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(BUSINESS_CONFIG.legalRoutes.refunds);
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Refund &amp; Cancellation
-                  </a>
-                  <a
-                    href={BUSINESS_CONFIG.legalRoutes.accessibility}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(BUSINESS_CONFIG.legalRoutes.accessibility);
-                    }}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer"
-                  >
-                    Accessibility Statement
-                  </a>
-                  <button
-                    type="button"
-                    onClick={openPreferences}
-                    className="block hover:text-[#0077C8] transition-colors cursor-pointer font-semibold text-slate-700"
-                  >
-                    Cookie settings
-                  </button>
-                </div>
-
-                {/* Business Identity & Support Contact (Single Source of Truth) */}
-                <div id="contact" className="space-y-2.5">
-                  <span className="font-black text-slate-900 uppercase text-[10px] tracking-wider block">
-                    Contact &amp; Identity
-                  </span>
-                  <a
-                    href={BUSINESS_CONFIG.supportMailto}
-                    className="block text-[#0077C8] font-bold underline hover:text-[#005a99]"
-                  >
-                    {BUSINESS_CONFIG.supportEmailLabel}
-                  </a>
-                  <span className="block text-slate-600 text-[11px] font-mono">
-                    {BUSINESS_CONFIG.supportEmail}
-                  </span>
-                  <span className="block text-slate-600 font-medium text-[11px] max-w-[240px]">
-                    Phone: {BUSINESS_CONFIG.supportPhone}
-                  </span>
-                  <span className="block text-slate-600 text-[11px] leading-tight max-w-[240px]">
-                    {BUSINESS_CONFIG.registeredAddress}
-                  </span>
-                  <span className="block text-slate-600 text-[11px] leading-tight max-w-[240px]">
-                    {BUSINESS_CONFIG.businessRegistrationNo}
-                  </span>
-                  <a
-                    href={BUSINESS_CONFIG.socialProfiles.facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={BUSINESS_CONFIG.socialProfiles.facebookAriaLabel}
-                    className="block text-[#0077C8] font-bold underline hover:text-[#005a99] pt-0.5"
-                  >
-                    {BUSINESS_CONFIG.socialProfiles.facebookLabel}
-                  </a>
-                  <span className="block text-slate-600 text-[11px]">
-                    {BUSINESS_CONFIG.serviceArea}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600" aria-hidden="true" />
-                    {BUSINESS_CONFIG.stage}
-                  </span>
-                </div>
-              </div>
+        <PushpinTearFooter
+          id="contact"
+          brand={BUSINESS_CONFIG.brandName}
+          name={BUSINESS_CONFIG.tagline}
+          tagline={BUSINESS_CONFIG.tagline}
+          logo={
+            <div className="w-10 h-10 rounded-xl bg-white/95 flex items-center justify-center shadow-sm">
+              <SmartSpaceMark size={28} decorative />
             </div>
-
-            <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-600">
-              <p>© {new Date().getFullYear()} {BUSINESS_CONFIG.legalEntityName}. All rights reserved.</p>
-              <p className="text-slate-600 font-semibold">
-                {BUSINESS_CONFIG.brandName.toUpperCase()} · “{BUSINESS_CONFIG.tagline.toUpperCase()}”
-              </p>
-            </div>
-          </div>
-        </footer>
+          }
+          logoHref="/"
+          sheet="#0077C8"
+          paper="#f8fafc"
+          sheetInk="#ffffff"
+          paperInk="#0B1528"
+          seed={11}
+          height={920}
+          email={BUSINESS_CONFIG.supportEmail}
+          emailLabel={BUSINESS_CONFIG.supportEmailLabel}
+          socials={[
+            {
+              icon: 'facebook',
+              label: BUSINESS_CONFIG.socialProfiles.facebookAriaLabel,
+              href: BUSINESS_CONFIG.socialProfiles.facebook,
+            },
+          ]}
+          newsletter={{
+            label:
+              'Cloud-based multi-university facility booking and resource management SaaS platform.',
+            placeholder: 'your@university.edu',
+            sentLabel: 'Opening pilot walkthrough form…',
+          }}
+          onSubscribe={() => navigate('/request-demo')}
+          status={{
+            label: `${BUSINESS_CONFIG.stage} · ${BUSINESS_CONFIG.defaultCity}, PH`,
+            href: '/request-demo',
+          }}
+          mark="PILOT-STAGE PROTOTYPE"
+          timeZone="Asia/Manila"
+          timeLabel="PHT"
+          columns={[
+            {
+              title: 'Portals',
+              links: [
+                { label: 'Access Gateway', href: '/access' },
+                { label: 'End-User Portal', href: '/user/login' },
+                { label: 'University Admin Portal', href: '/university/login' },
+                { label: 'Super Admin Portal', href: '/superadmin/login' },
+              ],
+              cta: { label: 'sign in.', href: '/access' },
+            },
+            {
+              title: 'Explore',
+              links: [
+                { label: 'Campus Facilities', href: '/#facilities-catalog' },
+                { label: 'Platform Features', href: '/#features' },
+                { label: 'How It Works', href: '/#how-it-works' },
+                { label: 'Universities', href: '/#universities' },
+                { label: 'Pricing Matrix', href: '/#pricing' },
+                { label: 'Request Demo', href: '/request-demo' },
+              ],
+              cta: { label: 'demo.', href: '/request-demo' },
+            },
+          ]}
+          sideLinks={[
+            {
+              icon: 'shield',
+              label: 'Privacy Policy',
+              href: BUSINESS_CONFIG.legalRoutes.privacy,
+            },
+            {
+              icon: 'doc',
+              label: 'Terms & Conditions',
+              href: BUSINESS_CONFIG.legalRoutes.terms,
+            },
+          ]}
+          legalLinks={[
+            { label: 'Privacy Policy', href: BUSINESS_CONFIG.legalRoutes.privacy },
+            { label: 'Terms & Conditions', href: BUSINESS_CONFIG.legalRoutes.terms },
+            { label: 'Cookie & Storage Policy', href: BUSINESS_CONFIG.legalRoutes.cookies },
+            { label: 'Refund & Cancellation', href: BUSINESS_CONFIG.legalRoutes.refunds },
+            { label: 'Accessibility Statement', href: BUSINESS_CONFIG.legalRoutes.accessibility },
+            { label: 'Cookie settings', onClick: openPreferences },
+          ]}
+          identityLines={[
+            `${BUSINESS_CONFIG.supportEmailLabel}: ${BUSINESS_CONFIG.supportEmail}`,
+            `Phone: ${BUSINESS_CONFIG.supportPhone}`,
+            BUSINESS_CONFIG.registeredAddress,
+            BUSINESS_CONFIG.businessRegistrationNo,
+            BUSINESS_CONFIG.serviceArea,
+          ]}
+          chat={{ label: 'Request Demo', href: '/request-demo' }}
+          copyright={`© ${new Date().getFullYear()} ${BUSINESS_CONFIG.legalEntityName}. All rights reserved.`}
+          credit={`${BUSINESS_CONFIG.brandName.toUpperCase()} · “${BUSINESS_CONFIG.tagline.toUpperCase()}”`}
+          handle={{
+            label: BUSINESS_CONFIG.socialProfiles.facebookLabel,
+            href: BUSINESS_CONFIG.socialProfiles.facebook,
+          }}
+          onNavigate={(href) => {
+            if (href === '/') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+            if (href.startsWith('/#')) {
+              scrollToSection(href.slice(2));
+              return;
+            }
+            navigate(href);
+          }}
+        />
 
         {/* ------------------------------------------------------------- */}
         {/* 14. MODALS (Facility Detail, Executive Deck, Demo Request)    */}
