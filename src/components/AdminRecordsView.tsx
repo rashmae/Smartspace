@@ -181,21 +181,15 @@ export const AdminRecordsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              Centralized Reservation Records
-            </h2>
-            <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
-              {currentInstitution.name}
-            </span>
-          </div>
-          <p className="text-xs text-slate-500">
-            Institutional master log of all submitted requests, authorized permits, and administrative rejection decisions.
-          </p>
+    <div className="space-y-5">
+      {/* Compact Records Action Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <span className="font-bold text-slate-900">{currentInstitution.name}</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums font-semibold text-[#0077C8]">
+            {filteredRecords.length} record(s) visible
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -299,13 +293,15 @@ export const AdminRecordsView: React.FC = () => {
           <div className="flex items-center justify-between pt-1 text-xs text-slate-500">
             <span>Filtered result: {filteredRecords.length} record(s)</span>
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery('');
                 setFacilityFilter('All');
                 setStatusFilter('All');
                 setDateFilter('');
+                addToast('info', 'Filters Cleared', 'Showing all institutional reservation records.');
               }}
-              className="text-blue-600 hover:underline cursor-pointer text-[11px]"
+              className="text-blue-600 font-semibold hover:underline cursor-pointer text-[11px]"
             >
               Reset all filters
             </button>

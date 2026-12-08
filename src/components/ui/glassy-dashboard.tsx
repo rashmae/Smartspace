@@ -165,11 +165,11 @@ const dashboardStyles = `
 .gd-app[data-theme="dark"] .gd-background { filter: sepia(.16) saturate(.75) brightness(.52); }
 
 .gd-surround {
-  inline-size: min(calc(100% - 92px), 1400px);
+  inline-size: min(calc(100% - 40px), 1400px);
   margin-inline: auto;
-  padding-block: 20px 14px;
+  padding-block: 18px 18px;
 }
-.gd-top, .gd-dock {
+.gd-top, .gd-dock, .gd-nav-bar {
   border: 1px solid var(--gd-rim);
   background: linear-gradient(165deg, var(--gd-gloss), transparent 32% 73%, var(--gd-gloss)), var(--gd-rail);
   box-shadow: inset 1px 1px 1px var(--gd-edge-light), inset -1px -1px 1px var(--gd-edge-shade),
@@ -179,10 +179,10 @@ const dashboardStyles = `
 }
 .gd-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 420px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 400px) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  min-block-size: 60px;
+  min-block-size: 58px;
   border-radius: 999px;
   padding: 6px 10px 6px 14px;
 }
@@ -197,64 +197,69 @@ const dashboardStyles = `
   box-shadow: inset 0 0 0 1px var(--gd-gloss), 0 2px 7px rgb(var(--gd-dark-shadow) / 12%);
 }
 .gd-logo svg { width: 22px; height: 22px; }
-.gd-brand strong { display: block; font-size: 12px; letter-spacing: .12em; line-height: 1.1; font-weight: 850; }
+.gd-brand strong { display: block; font-size: 12px; letter-spacing: .1em; line-height: 1.1; font-weight: 850; }
 .gd-brand small { display: block; margin-block-start: 2px; font-size: 10.5px; color: var(--gd-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-inline-size: 230px; }
 
 .gd-ask {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-block-size: 42px;
+  gap: 9px;
+  min-block-size: 40px;
   max-inline-size: 100%;
   border: 1px solid var(--gd-line);
   border-radius: 999px;
   background: var(--gd-inner);
   box-shadow: inset 0 1px 0 var(--gd-gloss);
-  padding: 4px 13px 4px 9px;
+  padding: 4px 10px 4px 12px;
   text-align: start;
   color: var(--gd-ink);
+  transition: background-color .16s ease, border-color .16s ease;
 }
 .gd-ask:hover, .gd-icon-button:hover { background: var(--gd-raised); }
-.gd-orb {
-  flex: none;
-  inline-size: 24px;
-  block-size: 24px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 32% 24%, #faf7fe 5%, #72ecf1 25%, transparent 58%),
-    radial-gradient(ellipse at 67% 54%, #e1b7f9, #815add 55%, #353467 79%);
-  box-shadow: inset 0 0 0 .75px rgb(246 245 255 / 75%), inset 0 -2px 5px #604db4, 0 0 0 3px rgb(91 70 115 / 13%), 0 2px 8px rgb(71 46 113 / 35%);
-}
+.gd-ask-search { flex: none; width: 14px; height: 14px; color: var(--gd-muted); }
 .gd-prompt {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 12px; font-weight: 750;
-  animation: gd-prompt-in .74s steps(28, end) both;
+  font-size: 11.5px; font-weight: 680; color: var(--gd-muted);
 }
-@keyframes gd-prompt-in { from { clip-path: inset(0 100% 0 0); } }
-.gd-ask-search { margin-inline-start: auto; width: 15px; height: 15px; color: var(--gd-muted); }
+.gd-kbd {
+  margin-inline-start: auto;
+  flex: none;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 780;
+  color: var(--gd-muted);
+  background: var(--gd-raised);
+  border: 1px solid var(--gd-line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  line-height: 1.2;
+}
 .gd-top-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
 .gd-icon-button {
-  position: relative; min-inline-size: 42px; min-block-size: 42px; display: inline-grid; place-items: center;
+  position: relative; min-inline-size: 40px; min-block-size: 40px; display: inline-grid; place-items: center;
   border-radius: 999px; border: 1px solid var(--gd-line); padding: 0; background: var(--gd-inner); color: var(--gd-ink);
+  transition: background-color .16s ease, transform .15s ease;
 }
-.gd-icon-button svg { width: 17px; height: 17px; stroke-width: 1.75; }
+.gd-icon-button svg { width: 16px; height: 16px; stroke-width: 1.85; }
 .gd-notices { background: var(--gd-raised); }
-.gd-notices i {
-  position: absolute; block-size: 7px; inline-size: 7px; inset: 8px 8px auto auto; border-radius: 50%;
-  background: var(--gd-coral); box-shadow: 0 0 0 2px var(--gd-surface);
+.gd-notice-count {
+  position: absolute; top: -2px; right: -2px; min-inline-size: 17px; block-size: 17px;
+  padding: 0 4px; border-radius: 999px;
+  background: var(--gd-coral); color: #fff; box-shadow: 0 0 0 2px var(--gd-surface);
+  font-size: 9px; font-weight: 850; display: grid; place-items: center; line-height: 1;
 }
 .gd-user-pill {
   display: inline-flex; align-items: center; gap: 8px;
   border-radius: 999px; border: 1px solid var(--gd-line);
   background: var(--gd-inner); padding: 3px 10px 3px 4px;
-  min-block-size: 42px; max-inline-size: 190px;
+  min-block-size: 40px; max-inline-size: 195px;
 }
 .gd-user-avatar {
-  inline-size: 32px; block-size: 32px; border-radius: 999px;
+  inline-size: 30px; block-size: 30px; border-radius: 999px;
   display: grid; place-items: center; flex: none;
   background: var(--gd-primary); color: var(--gd-primary-ink);
-  font-size: 12px; font-weight: 800;
+  font-size: 11.5px; font-weight: 800;
 }
 .gd-user-meta { min-inline-size: 0; line-height: 1.15; }
 .gd-user-meta strong { display: block; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -330,7 +335,29 @@ const dashboardStyles = `
 .gd-primary svg, .gd-secondary svg { width: 14px; height: 14px; }
 .gd-export { white-space: nowrap; }
 .gd-content { min-inline-size: 0; }
-.gd-analytics, .gd-command-grid, .gd-command-side, .gd-summary, .gd-metric-grid, .gd-analytics-grid { display: grid; gap: 12px; }
+.gd-analytics, .gd-command-grid, .gd-command-side, .gd-summary, .gd-metric-grid, .gd-analytics-grid, .gd-portal-overview, .gd-kpi-row, .gd-insights-split { display: grid; gap: 14px; }
+.gd-portal-overview { grid-template-columns: minmax(0, 1fr); }
+.gd-hero-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 18px 26px;
+  align-items: center;
+}
+.gd-hero-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid var(--gd-line);
+}
+.gd-hero-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gd-kpi-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gd-insights-split { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: stretch; }
 .gd-command-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.05fr); align-items: stretch; }
 .gd-command-side { grid-column: 1; align-content: start; }
 .gd-command-grid > .gd-activity { grid-column: 2 / -1; }
@@ -347,14 +374,16 @@ const dashboardStyles = `
 }
 .gd-summary { border-radius: 20px; background: var(--gd-inner); }
 .gd-summary .gd-metric { border-radius: 15px; }
-.gd-panel { padding: 15px 16px; }
+.gd-panel { padding: 16px 18px; }
 .gd-panel-head {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
   gap: 7px 12px; margin-block-end: 12px;
 }
 .gd-panel-head h2 { font-size: 14px; font-weight: 810; letter-spacing: -.024em; margin: 0; }
 .gd-panel-head p { font-size: 11px; color: var(--gd-muted); margin-block-start: 3px; }
-.gd-metric { display: flex; flex-direction: column; justify-content: space-between; min-block-size: 112px; padding: 12px 13px; }
+.gd-metric { display: flex; flex-direction: column; justify-content: space-between; min-block-size: 112px; padding: 13px 14px; text-align: start; transition: transform .16s ease, background-color .16s ease; }
+.gd-metric-btn { width: 100%; color: inherit; cursor: pointer; }
+.gd-metric-btn:hover { transform: translateY(-2px); background: var(--gd-raised); }
 .gd-metric[data-tone="teal"] {
   --gd-coral: #ffc8b8;
   --gd-teal: #b8f1dd;
@@ -363,6 +392,9 @@ const dashboardStyles = `
   border-color: rgb(196 248 231 / 55%);
   background: radial-gradient(ellipse at 5% -20%, #3a9381, transparent 68%), linear-gradient(145deg, #1e7461, #08443a);
   box-shadow: inset 0 1px 2px rgb(214 252 240 / 45%), 0 6px 14px rgb(19 78 64 / 17%);
+}
+.gd-metric-btn[data-tone="teal"]:hover {
+  background: radial-gradient(ellipse at 5% -20%, #43a38f, transparent 68%), linear-gradient(145deg, #21806b, #0a4e42);
 }
 .gd-metric-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-inline-size: 0; font-size: 11px; font-weight: 740; }
 .gd-metric-icon, .gd-list-icon {
@@ -429,6 +461,8 @@ const dashboardStyles = `
 .gd-table-scroll td { white-space: nowrap; font-size: 11.5px; }
 .gd-table-scroll td:first-child { font-weight: 750; }
 .gd-table-scroll tr + tr td { border-top: 1px solid var(--gd-line); }
+.gd-table-scroll tbody tr[data-clickable="true"] { cursor: pointer; transition: background-color .15s ease; }
+.gd-table-scroll tbody tr[data-clickable="true"]:hover td { background: var(--gd-inner); }
 .gd-status {
   --gd-status-color: var(--gd-graph-ink);
   display: inline-flex; align-items: center; gap: 5px;
@@ -440,7 +474,7 @@ const dashboardStyles = `
 .gd-status[data-state="coral"] { --gd-status-color: var(--gd-coral); }
 .gd-status[data-state="ochre"] { --gd-status-color: var(--gd-ochre); }
 .gd-status i { inline-size: 5px; block-size: 5px; border-radius: 50%; background: currentColor; }
-.gd-empty { padding: 12px 3px; color: var(--gd-muted); font-size: 12px; }
+.gd-empty { padding: 14px 4px; color: var(--gd-muted); font-size: 12px; }
 
 .gd-app [data-tone="ink"] { --gd-series: var(--gd-graph-ink); }
 .gd-app [data-tone="coral"] { --gd-series: var(--gd-coral); }
@@ -518,41 +552,50 @@ const dashboardStyles = `
 .gd-work-detail { font-size: 10.5px; line-height: 1.42; color: var(--gd-muted); }
 .gd-work-meta { font-size: 9.5px; font-weight: 750; margin-top: 2px; color: var(--gd-muted); }
 
+.gd-nav-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  margin-block: 10px 10px;
+  border-radius: 999px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gd-nav-bar::-webkit-scrollbar { display: none; }
 .gd-dock {
   position: absolute; z-index: 30;
   display: flex; align-items: center; gap: 3px; padding: 4px; border-radius: 999px;
 }
-.gd-dock-side { flex-direction: column; left: -24px; top: clamp(66px, 14vh, 140px); }
-.gd-dock-bottom { left: 50%; bottom: -24px; translate: -50% 0; }
-.gd-dock a, .gd-dock button.gd-dock-item {
-  z-index: 1; position: relative; display: flex; gap: 6px; justify-content: center; align-items: center;
-  min-inline-size: 44px; min-block-size: 44px; padding: 0 13px; border-radius: 999px;
-  font-size: 11px; font-weight: 800; white-space: nowrap; border: 0; background: transparent; color: var(--gd-ink);
+.gd-dock-bottom { display: none; left: 50%; bottom: -24px; translate: -50% 0; }
+.gd-nav-bar button.gd-dock-item, .gd-dock button.gd-dock-item {
+  z-index: 1; position: relative; display: flex; gap: 7px; justify-content: center; align-items: center;
+  min-inline-size: 44px; min-block-size: 38px; padding: 0 14px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 760; white-space: nowrap; flex: none; border: 0; background: transparent; color: var(--gd-ink);
+  transition: color .16s ease, background-color .16s ease;
 }
-.gd-dock-side a, .gd-dock-side button.gd-dock-item { padding: 0; }
-.gd-dock a svg, .gd-dock button.gd-dock-item svg { width: 16px; height: 16px; stroke-width: 1.9; }
-.gd-dock a[aria-current="page"], .gd-dock button.gd-dock-item[aria-current="page"] { color: var(--gd-pick-ink); }
-.gd-dock a:not([aria-current="page"]):hover, .gd-dock button.gd-dock-item:not([aria-current="page"]):hover { background: var(--gd-inner); }
+.gd-nav-bar button.gd-dock-item svg, .gd-dock button.gd-dock-item svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.gd-nav-bar button.gd-dock-item[aria-current="page"], .gd-dock button.gd-dock-item[aria-current="page"] { color: var(--gd-pick-ink); font-weight: 820; }
+.gd-nav-bar button.gd-dock-item:not([aria-current="page"]):hover, .gd-dock button.gd-dock-item:not([aria-current="page"]):hover { background: var(--gd-inner); }
 .gd-dock-indicator {
   position: absolute; inset: 0 auto auto 0; pointer-events: none; visibility: hidden;
   border-radius: 999px; background: var(--gd-pick); box-shadow: inset 0 1px 0 white, 0 2px 7px rgb(var(--gd-dark-shadow) / 16%);
 }
-.gd-dock-indicator[data-ready="true"] { visibility: visible; transition: transform .36s cubic-bezier(.24, .89, .26, 1), width .36s cubic-bezier(.24, .89, .26, 1), height .36s cubic-bezier(.24, .89, .26, 1); }
-.gd-dock-side .gd-dock-text, .gd-dock-short { display: none; }
+.gd-dock-indicator[data-ready="true"] { visibility: visible; transition: transform .3s cubic-bezier(.24, .89, .26, 1), width .3s cubic-bezier(.24, .89, .26, 1), height .3s cubic-bezier(.24, .89, .26, 1); }
+.gd-nav-count {
+  min-inline-size: 18px; block-size: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--gd-coral); color: #fff;
+  font-size: 9.5px; font-weight: 850; display: inline-grid; place-items: center; line-height: 1;
+}
+.gd-dock-bottom .gd-dock-short { display: none; }
 .gd-dock-badge {
   position: absolute; top: 4px; right: 4px; min-inline-size: 16px; block-size: 16px;
   padding: 0 4px; border-radius: 999px; background: var(--gd-coral); color: #fff;
   font-size: 9px; font-weight: 850; display: grid; place-items: center; line-height: 1;
 }
-.gd-dock-tip {
-  display: none; position: absolute; left: calc(100% + 9px); z-index: 40; pointer-events: none;
-  color: var(--gd-ink); background: var(--gd-surface); padding: 6px 10px; border: 1px solid var(--gd-rim);
-  border-radius: 8px; box-shadow: 0 4px 12px rgb(var(--gd-dark-shadow) / 20%);
-  font-size: 11px; font-weight: 750;
-}
-.gd-dock-side :is(a, button.gd-dock-item):is(:hover, :focus-visible) .gd-dock-tip { display: inline-flex; align-items: center; gap: 6px; }
 
-.gd-footer { padding: 34px 3px 4px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.gd-footer { padding: 18px 3px 4px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
 .gd-footer > * {
   border-radius: 999px; padding: 5px 10px; color: var(--gd-ink); font-size: 10.5px; font-weight: 740;
   background: var(--gd-raised); min-block-size: 26px; display: flex; align-items: center; gap: 5px;
@@ -676,21 +719,27 @@ const dashboardStyles = `
 }
 
 @media (max-width: 1060px) {
-  .gd-surround { inline-size: calc(100% - 74px); }
-  .gd-stage-scroll { padding-inline: 26px; }
+  .gd-surround { inline-size: calc(100% - 28px); }
+  .gd-stage-scroll { padding-inline: 22px; }
   .gd-command-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .gd-command-grid > .gd-command-chart { grid-column: 1; }
   .gd-command-side { grid-column: 2; }
   .gd-command-grid > .gd-activity { grid-column: 1 / -1; }
+  .gd-hero-panel { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .gd-hero-right { padding-inline-start: 0; border-inline-start: 0; padding-block-start: 14px; border-block-start: 1px solid var(--gd-line); }
+  .gd-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gd-insights-split { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .gd-surround { padding-top: 11px; padding-bottom: calc(82px + env(safe-area-inset-bottom)); inline-size: calc(100% - 20px); }
   .gd-top { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 9px; gap: 8px 10px; border-radius: 21px; }
   .gd-brand { padding-inline-start: 2px; }
-  .gd-ask { grid-area: 2 / 1 / 3 / -1; min-block-size: 41px; }
+  .gd-ask { grid-area: 2 / 1 / 3 / -1; min-block-size: 40px; }
+  .gd-kbd { display: none; }
   .gd-top-actions { grid-area: 1 / 2; }
-  .gd-top-actions .gd-icon-button { width: 41px; min-inline-size: 41px; min-block-size: 41px; }
+  .gd-top-actions .gd-icon-button { width: 40px; min-inline-size: 40px; min-block-size: 40px; }
   .gd-user-pill { display: none; }
+  .gd-nav-bar { display: none; }
   .gd-stage { border-radius: 23px; }
   .gd-stage-scroll { block-size: auto; min-block-size: 0; padding: 16px 14px 20px; overflow: visible; }
   .gd-view-head { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -699,10 +748,9 @@ const dashboardStyles = `
   .gd-command-grid, .gd-analytics-grid { grid-template-columns: minmax(0, 1fr); }
   .gd-command-side, .gd-command-grid > .gd-activity { grid-column: 1; }
   .gd-metric-grid, .gd-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gd-dock-side { display: none; }
-  .gd-dock-bottom { position: fixed; inset: auto 10px calc(9px + env(safe-area-inset-bottom)); translate: none; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
+  .gd-dock-bottom { display: flex; position: fixed; inset: auto 10px calc(9px + env(safe-area-inset-bottom)); translate: none; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .gd-dock-bottom::-webkit-scrollbar { display: none; }
-  .gd-dock-bottom a, .gd-dock-bottom button.gd-dock-item { flex: 1; flex-direction: column; gap: 2px; padding: 3px 6px; min-block-size: 48px; min-inline-size: 52px; line-height: 1.2; font-size: 9.5px; }
+  .gd-dock-bottom a, .gd-dock-bottom button.gd-dock-item { flex: 1; flex-direction: column; gap: 2px; padding: 3px 6px; min-block-size: 46px; min-inline-size: 52px; line-height: 1.2; font-size: 9.5px; }
   .gd-dock-bottom a svg, .gd-dock-bottom button.gd-dock-item svg { width: 15px; height: 15px; }
   .gd-dock-bottom .gd-dock-text { display: none; }
   .gd-dock-bottom .gd-dock-short { display: inline; }
@@ -1160,6 +1208,7 @@ export function GlassyMetric({
   change,
   detail,
   tone,
+  onClick,
 }: {
   title: string;
   icon: ReactNode;
@@ -1168,9 +1217,10 @@ export function GlassyMetric({
   change?: string;
   detail?: string;
   tone?: 'teal' | 'coral';
+  onClick?: () => void;
 }) {
-  return (
-    <article className="gd-metric" data-tone={tone} data-gd-enter>
+  const inner = (
+    <>
       <div className="gd-metric-head">
         <span>{title}</span>
         <span className="gd-metric-icon" aria-hidden="true">
@@ -1193,6 +1243,27 @@ export function GlassyMetric({
         )}
         <span>{detail ?? 'live workspace'}</span>
       </div>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="gd-metric gd-metric-btn"
+        data-tone={tone}
+        data-clickable="true"
+        data-gd-enter
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return (
+    <article className="gd-metric" data-tone={tone} data-gd-enter>
+      {inner}
     </article>
   );
 }
@@ -1308,6 +1379,7 @@ export interface GlassyShellProps<T extends string = string> {
   footerLeft?: ReactNode;
   footerRight?: ReactNode;
   initialTheme?: GlassyTheme;
+  onThemeChange?: (theme: GlassyTheme) => void;
   panelFrost?: number;
   backgroundImage?: string;
   backgroundScrim?: number;
@@ -1319,12 +1391,12 @@ export interface GlassyShellProps<T extends string = string> {
 function GlassyButtonDock<T extends string>({
   items,
   active,
-  side = false,
+  variant = 'top',
   select,
 }: {
   items: GlassyNavItem<T>[];
   active: T;
-  side?: boolean;
+  variant?: 'top' | 'bottom';
   select: (id: T) => void;
 }) {
   const nav = useRef<HTMLElement>(null);
@@ -1352,8 +1424,8 @@ function GlassyButtonDock<T extends string>({
   return (
     <nav
       ref={nav}
-      className={side ? 'gd-dock gd-dock-side' : 'gd-dock gd-dock-bottom'}
-      aria-label={side ? 'Workspace shortcuts' : 'Workspace views'}
+      className={variant === 'top' ? 'gd-nav-bar' : 'gd-dock gd-dock-bottom'}
+      aria-label={variant === 'top' ? 'Workspace sections' : 'Mobile workspace navigation'}
     >
       <span ref={marker} className="gd-dock-indicator" aria-hidden="true" />
       {items.map(({ id, label, shortLabel, icon: Icon, badge }) => (
@@ -1361,7 +1433,7 @@ function GlassyButtonDock<T extends string>({
           type="button"
           key={id}
           className="gd-dock-item"
-          aria-label={label}
+          aria-label={badge !== undefined && badge > 0 ? `${label} (${badge})` : label}
           aria-current={active === id ? 'page' : undefined}
           onClick={() => select(id)}
         >
@@ -1373,14 +1445,11 @@ function GlassyButtonDock<T extends string>({
             {shortLabel}
           </span>
           {badge !== undefined && badge > 0 && (
-            <span className="gd-dock-badge" aria-label={`${badge} pending`}>
+            <span
+              className={variant === 'top' ? 'gd-nav-count' : 'gd-dock-badge'}
+              aria-hidden="true"
+            >
               {badge}
-            </span>
-          )}
-          {side && (
-            <span className="gd-dock-tip" aria-hidden="true">
-              {label}
-              {badge !== undefined && badge > 0 ? ` (${badge})` : ''}
             </span>
           )}
         </button>
@@ -1407,6 +1476,7 @@ export function GlassyShell<T extends string>({
   footerLeft,
   footerRight,
   initialTheme = 'light',
+  onThemeChange,
   panelFrost = 14,
   backgroundImage,
   backgroundScrim = 0.16,
@@ -1433,6 +1503,18 @@ export function GlassyShell<T extends string>({
   useEffect(() => {
     scrollArea.current?.scrollTo({ top: 0 });
   }, [activeId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchQuery('');
+        setModal((prev) => (prev === 'search' ? null : 'search'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useGSAP(
     () => {
@@ -1557,17 +1639,15 @@ export function GlassyShell<T extends string>({
           <button
             type="button"
             className="gd-ask"
-            aria-label={`Search ${workspaceTitle} views`}
+            aria-label={`Quick jump to any ${workspaceTitle} view`}
             onClick={() => {
               setSearchQuery('');
               setModal('search');
             }}
           >
-            <span className="gd-orb" aria-hidden="true" />
-            <span className="gd-prompt" key={activeId}>
-              {currentItem?.prompt || 'Jump to a workspace view...'}
-            </span>
             <Search aria-hidden="true" className="gd-ask-search" />
+            <span className="gd-prompt">Quick jump to any view…</span>
+            <kbd className="gd-kbd" aria-hidden="true">⌘K</kbd>
           </button>
 
           <div className="gd-top-actions">
@@ -1590,7 +1670,11 @@ export function GlassyShell<T extends string>({
               type="button"
               className="gd-icon-button"
               aria-label={theme === 'light' ? 'Switch to dark glass theme' : 'Switch to light glass theme'}
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              onClick={() => {
+                const nextTheme: GlassyTheme = theme === 'light' ? 'dark' : 'light';
+                setTheme(nextTheme);
+                onThemeChange?.(nextTheme);
+              }}
             >
               {theme === 'light' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
             </button>
@@ -1598,14 +1682,18 @@ export function GlassyShell<T extends string>({
             <button
               type="button"
               className="gd-icon-button gd-notices"
-              aria-label="Workspace notifications"
+              aria-label={`Workspace notifications (${notifications.length})`}
               onClick={() => {
                 setReadNotices(true);
                 setModal('notifications');
               }}
             >
               <Bell aria-hidden="true" />
-              {!readNotices && notifications.length > 0 && <i aria-hidden="true" />}
+              {!readNotices && notifications.length > 0 && (
+                <span className="gd-notice-count" aria-hidden="true">
+                  {notifications.length > 9 ? '9+' : notifications.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -1635,9 +1723,9 @@ export function GlassyShell<T extends string>({
           </div>
         )}
 
-        <div className="gd-stage-wrap">
-          <GlassyButtonDock items={navItems} active={activeId} side select={onSelect} />
+        <GlassyButtonDock items={navItems} active={activeId} variant="top" select={onSelect} />
 
+        <div className="gd-stage-wrap">
           <main className="gd-stage">
             <div
               className={`gd-stage-scroll ${fixedScroll ? 'gd-stage-scroll-fixed' : ''}`}
@@ -1658,7 +1746,7 @@ export function GlassyShell<T extends string>({
             </div>
           </main>
 
-          <GlassyButtonDock items={navItems} active={activeId} select={onSelect} />
+          <GlassyButtonDock items={navItems} active={activeId} variant="bottom" select={onSelect} />
         </div>
 
         <footer className="gd-footer">

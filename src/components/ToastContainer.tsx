@@ -10,34 +10,40 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+      className="fixed bottom-5 right-5 z-[80] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
     >
       {toasts.map((toast) => {
         let icon = <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />;
-        let borderClass = 'border-emerald-300 bg-white text-emerald-950';
+        let iconWrap = 'bg-emerald-50 border-emerald-200';
+        let borderClass = 'border-emerald-200/90';
 
         if (toast.type === 'error') {
           icon = <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />;
-          borderClass = 'border-red-300 bg-white text-red-950';
+          iconWrap = 'bg-red-50 border-red-200';
+          borderClass = 'border-red-200/90';
         } else if (toast.type === 'warning') {
           icon = <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />;
-          borderClass = 'border-amber-300 bg-white text-amber-950';
+          iconWrap = 'bg-amber-50 border-amber-200';
+          borderClass = 'border-amber-200/90';
         } else if (toast.type === 'info') {
-          icon = <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />;
-          borderClass = 'border-blue-300 bg-white text-blue-950';
+          icon = <Info className="w-4 h-4 text-[#0077C8] shrink-0 mt-0.5" aria-hidden="true" />;
+          iconWrap = 'bg-blue-50 border-blue-200';
+          borderClass = 'border-blue-200/90';
         }
 
         return (
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto p-3.5 rounded-xl border shadow-lg flex items-start justify-between gap-3 animate-in slide-in-from-bottom-3 duration-200 ${borderClass}`}
+            className={`pointer-events-auto p-3.5 rounded-2xl border bg-white/95 backdrop-blur-md shadow-xl flex items-start justify-between gap-3 animate-in slide-in-from-bottom-3 duration-200 ${borderClass}`}
           >
-            <div className="flex items-start gap-2.5">
-              {icon}
+            <div className="flex items-start gap-3">
+              <div className={`w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 ${iconWrap}`}>
+                {icon}
+              </div>
               <div className="space-y-0.5 text-xs">
-                <div className="font-bold text-slate-900">{toast.title}</div>
-                <div className="text-slate-600 leading-normal">{toast.message}</div>
+                <div className="font-extrabold text-slate-950 tracking-tight">{toast.title}</div>
+                <div className="text-slate-600 leading-relaxed">{toast.message}</div>
               </div>
             </div>
 
@@ -45,7 +51,7 @@ export const ToastContainer: React.FC = () => {
               type="button"
               onClick={() => removeToast(toast.id)}
               aria-label="Dismiss notification"
-              className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-md shrink-0"
+              className="text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer p-1.5 rounded-lg transition-colors shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -55,3 +61,4 @@ export const ToastContainer: React.FC = () => {
     </div>
   );
 };
+

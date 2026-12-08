@@ -96,48 +96,36 @@ export const AdminRequestsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Admin Review Header Banner */}
-      <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-800 shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-bold uppercase tracking-wider">
-                Administrator Review Console
-              </span>
-              <span className="text-slate-400 text-xs">
-                {currentInstitution.name}
-              </span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              Pending Facility Clearance Requests
-            </h2>
-            <p className="text-xs text-slate-300 mt-1">
-              Evaluate reservation requests, inspect automated schedule conflict checks, and issue official permits or rejection notices.
-            </p>
-          </div>
+    <div className="space-y-5">
+      {/* Compact Clearance Status & Action Strip */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 font-bold uppercase tracking-wider text-[10px]">
+            {pendingRequests.length} Needs Review
+          </span>
+          <span className="font-semibold text-slate-900">{currentInstitution.name}</span>
+          <span aria-hidden="true" className="text-slate-400">·</span>
+          <span className="text-slate-600">
+            Automated schedule conflict detection active across all venues
+          </span>
+        </div>
 
-          <div className="flex items-center gap-3">
-            {lockedFacilities.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setUnlockFacilityId(lockedFacilities[0]?.id || '');
-                  setUnlockCode('');
-                  setUnlockError(null);
-                  setIsUnlockModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-                <span>Unlock School Facility ({lockedFacilities.length})</span>
-              </button>
-            )}
-            <div className="bg-slate-800/80 px-4 py-2.5 rounded-lg border border-slate-700 text-center">
-              <div className="text-xl font-black text-amber-400">{pendingRequests.length}</div>
-              <div className="text-[10px] uppercase font-bold text-slate-400">Needs Review</div>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {lockedFacilities.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setUnlockFacilityId(lockedFacilities[0]?.id || '');
+                setUnlockCode('');
+                setUnlockError(null);
+                setIsUnlockModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+              <span>Unlock School Facility ({lockedFacilities.length})</span>
+            </button>
+          )}
         </div>
       </div>
 

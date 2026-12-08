@@ -5,6 +5,8 @@ import { useConsent } from '../context/ConsentContext';
 import { BUSINESS_CONFIG } from '../config/business';
 import { PrivacyFormConsent } from '../components/PrivacyFormConsent';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import academicAtriumImg from '../assets/images/academic_library_atrium_1796547474003.jpg';
 import { AdminRequestsView } from '../components/AdminRequestsView';
 import { AdminFacilitiesView } from '../components/AdminFacilitiesView';
 import { AdminRecordsView } from '../components/AdminRecordsView';
@@ -42,7 +44,6 @@ import {
   Settings,
   UserCheck,
   KeyRound,
-  ShieldCheck,
   LayoutDashboard,
   Download,
   Filter,
@@ -158,103 +159,48 @@ export const UniversityAdminPortal: React.FC<UniversityAdminPortalProps> = () =>
     };
 
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col font-sans text-slate-800 antialiased">
-        <header className="bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/');
-              }}
-              className="cursor-pointer hover:opacity-90 whitespace-nowrap shrink-0"
-              aria-label="SmartSpace Home"
-            >
-              <SmartSpaceLogo size={30} compact={true} showTagline={false} />
-            </a>
-            <a
-              href="/access"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/access');
-              }}
-              className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Access Gateway</span>
-            </a>
-          </div>
-        </header>
-
-        <main className="flex-1 flex items-center justify-center p-4 py-12">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xs p-8 space-y-6">
-            <div className="text-center space-y-3">
-              <div className="flex justify-center pb-1">
-                <SmartSpaceLogo variant="mark-only" size={64} prominent={true} />
-              </div>
-              <h1 className="text-2xl font-extrabold text-slate-950 tracking-tight">
-                University Admin Login
-              </h1>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Sign in with your authorized institutional Google account to manage facility catalogs, review requests, or access your handler workspace.
-              </p>
-            </div>
-
-            {loginError && (
-              <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{loginError}</span>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <button
-                type="button"
-                disabled={isSigningIn}
-                onClick={handleGoogleInstitutionLogin}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-              >
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>{isSigningIn ? 'Signing in with Google...' : 'Sign in with Google'}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <p className="text-[11px] text-slate-600 text-center leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">
-                Verified via Firebase Authentication. Your Google email must match an active institution administrator or assigned facility handler record.
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100 text-center space-y-2 text-xs text-slate-500">
-              <p>
-                Need to onboard your campus?{' '}
-                <a
-                  href="/university/register"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/university/register');
-                  }}
-                  className="font-bold text-[#0077C8] hover:underline cursor-pointer"
-                >
-                  Register Your Institution
-                </a>
-              </p>
-              <p>
-                Student or faculty requester?{' '}
-                <a
-                  href="/user/login"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/user/login');
-                  }}
-                  className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                >
-                  Go to End-User Login
-                </a>
-              </p>
-            </div>
-          </div>
-        </main>
-      </div>
+      <AuthSplitLayout
+        persona="university"
+        imageSrc={academicAtriumImg}
+        imageAlt="Modern academic library atrium with architectural timber and glass"
+        visualKicker="Institutional Operations"
+        visualHeadlinePrefix="Orchestrate campus venues"
+        visualHeadlineAccent="with clarity."
+        visualDescription="Centralize physical plant governance, delegate room-level handlers, and resolve every reservation request from one verified workspace."
+        highlights={[
+          {
+            title: 'Catalog & Rules',
+            detail: 'Configure operating hours, capacities, and access locks per venue.',
+          },
+          {
+            title: 'Structured Approvals',
+            detail: 'Review requester filings with full schedule conflict visibility.',
+          },
+          {
+            title: 'Audit & Reporting',
+            detail: 'Export institutional utilization summaries and handler trails.',
+          },
+        ]}
+        formKicker="University Admin & Handler"
+        formTitle="Institutional Sign In"
+        formDescription="Sign in with your authorized institutional Google account to manage facilities, review bookings, or open your handler workspace."
+        buttonLabel="Continue with Google"
+        loadingLabel="Verifying institutional access..."
+        isLoading={isSigningIn}
+        onSignIn={handleGoogleInstitutionLogin}
+        error={loginError}
+        guidanceNote="Verified via Firebase Authentication. Your Google email must match an active institution administrator or assigned facility handler record."
+        primarySecondaryAction={{
+          prompt: 'Onboarding a new campus?',
+          label: 'Register Your Institution',
+          href: '/university/register',
+        }}
+        alternateAction={{
+          prompt: 'Student or faculty requester?',
+          label: 'Go to End-User Login',
+          href: '/user/login',
+        }}
+      />
     );
   }
 

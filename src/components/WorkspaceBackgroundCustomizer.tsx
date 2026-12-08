@@ -16,6 +16,7 @@ import {
   compressImageSourceToDataUrl,
   useWorkspaceBackground,
 } from '../lib/workspaceBackground';
+import { useApp } from '../context/AppContext';
 import {
   FloatingPanelBody,
   FloatingPanelCloseButton,
@@ -237,6 +238,7 @@ export const WorkspaceBackgroundCustomizer: React.FC<WorkspaceBackgroundCustomiz
   portalRole,
   userKey,
 }) => {
+  const { addToast } = useApp();
   const { preference, backgroundImageUrl, updatePreference, resetPreference } =
     useWorkspaceBackground(portalRole, userKey);
 
@@ -264,8 +266,11 @@ export const WorkspaceBackgroundCustomizer: React.FC<WorkspaceBackgroundCustomiz
         customLabel: file.name,
       });
       setStatusMessage('Custom background photo saved for your workspace.');
+      addToast('success', 'Background Updated', `Applied custom photo "${file.name}".`);
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to apply selected photo.');
+      const msg = err instanceof Error ? err.message : 'Unable to apply selected photo.';
+      setErrorMessage(msg);
+      addToast('error', 'Background Failed', msg);
     } finally {
       setIsProcessing(false);
     }
@@ -289,6 +294,7 @@ export const WorkspaceBackgroundCustomizer: React.FC<WorkspaceBackgroundCustomiz
             resetPreference();
             setErrorMessage(null);
             setStatusMessage('Reset to default workspace backdrop.');
+            addToast('info', 'Background Reset', 'Restored default workspace backdrop.');
           }}
           className="gd-secondary shrink-0 self-start sm:self-auto"
         >
@@ -399,6 +405,7 @@ export const WorkspaceBackgroundCustomizer: React.FC<WorkspaceBackgroundCustomiz
                     presetId: preset.id,
                   });
                   setStatusMessage(`Applied "${preset.label}" background.`);
+                  addToast('success', 'Background Applied', `Switched backdrop to "${preset.label}".`);
                 }}
                 className={`group text-left rounded-xl overflow-hidden border transition-all cursor-pointer ${
                   isSelected ? 'ring-2 ring-[#0077C8]' : 'hover:opacity-95'
@@ -498,6 +505,7 @@ export const BackgroundThemeQuickPopover: React.FC<BackgroundThemeQuickPopoverPr
   userKey,
   onOpenAppearanceSettings,
 }) => {
+  const { addToast } = useApp();
   const { preference, updatePreference } = useWorkspaceBackground(portalRole, userKey);
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -513,7 +521,9 @@ export const BackgroundThemeQuickPopover: React.FC<BackgroundThemeQuickPopoverPr
         customDataUrl: dataUrl,
         customLabel: file.name,
       });
+      addToast('success', 'Background Updated', `Applied custom photo "${file.name}".`);
     } catch {
+      addToast('error', 'Upload Failed', 'Opening full appearance settings to retry.');
       onOpenAppearanceSettings();
     }
   };
@@ -537,13 +547,14 @@ export const BackgroundThemeQuickPopover: React.FC<BackgroundThemeQuickPopoverPr
                     type="button"
                     title={preset.label}
                     aria-label={`Use ${preset.label} background`}
-                    onClick={() =>
+                    onClick={() => {
                       updatePreference({
                         ...preference,
                         mode: 'preset',
                         presetId: preset.id,
-                      })
-                    }
+                      });
+                      addToast('success', 'Background Applied', `Switched backdrop to "${preset.label}".`);
+                    }}
                     className={`relative aspect-square rounded-lg overflow-hidden border transition-all cursor-pointer ${
                       isSelected
                         ? 'ring-2 ring-[#0077C8] border-[#0077C8]'

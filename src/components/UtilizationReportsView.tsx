@@ -25,7 +25,7 @@ import {
 } from './ui/glassy-dashboard';
 
 export const UtilizationReportsView: React.FC = () => {
-  const { institutionBookings, handledFacilities, lockedFacilities, currentInstitution } = useApp();
+  const { institutionBookings, handledFacilities, lockedFacilities, currentInstitution, addToast } = useApp();
   const [facilityFilter, setFacilityFilter] = useState('');
 
   // Dynamic calculations from actual records
@@ -156,6 +156,11 @@ export const UtilizationReportsView: React.FC = () => {
         f.totalAttendees,
       ]),
     ]);
+    addToast(
+      'success',
+      'Report Exported',
+      `Downloaded utilization CSV across ${facilityStats.length} ${currentInstitution.shortName} venue(s).`
+    );
   };
 
   return (
@@ -300,7 +305,21 @@ export const UtilizationReportsView: React.FC = () => {
                 {filteredFacilityRows.length === 0 && (
                   <tr>
                     <td colSpan={6} className="gd-empty">
-                      No matching facilities found.
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>No matching facilities found.</span>
+                        {facilityFilter.trim() && (
+                          <button
+                            type="button"
+                            className="gd-secondary"
+                            onClick={() => {
+                              setFacilityFilter('');
+                              addToast('info', 'Filter Cleared', 'Showing all campus facilities.');
+                            }}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )}

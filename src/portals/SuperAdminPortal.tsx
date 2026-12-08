@@ -4,6 +4,8 @@ import { useApp } from '../context/AppContext';
 import { auth } from '../lib/firebase';
 import { BUSINESS_CONFIG } from '../config/business';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import slateDuskImg from '../assets/images/slate_architecture_dusk_1796547473752.jpg';
 import { SuperAdminView, SuperAdminSectionId } from '../components/SuperAdminView';
 import { useWorkspaceBackground } from '../lib/workspaceBackground';
 import { BackgroundThemeQuickPopover } from '../components/WorkspaceBackgroundCustomizer';
@@ -20,12 +22,7 @@ import {
 } from '../components/ui/glassy-dashboard';
 import {
   ShieldCheck,
-  Lock,
-  ArrowLeft,
   ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  KeyRound,
   LayoutDashboard,
   Building2,
   Users,
@@ -116,138 +113,43 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
     };
 
     return (
-      <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-900 antialiased selection:bg-indigo-500 selection:text-white">
-        {/* Global Nav Bar */}
-        <header className="bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <a
-              href="/"
-              aria-label="SmartSpace Home"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/');
-              }}
-              className="cursor-pointer hover:opacity-95"
-            >
-              <SmartSpaceLogo size={34} showTagline={false} theme="light" />
-            </a>
-            <a
-              href="/access"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/access');
-              }}
-              className="text-xs font-semibold text-slate-600 hover:text-indigo-700 flex items-center gap-1.5 cursor-pointer py-2 px-3 rounded-lg hover:bg-slate-50 transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Access Gateway</span>
-            </a>
-          </div>
-        </header>
-
-        {/* Main Authentication Container */}
-        <main className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-10">
-          <div className="w-full max-w-4xl bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
-            {/* Left Panel */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-7 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 border-b lg:border-b-0 lg:border-r border-slate-800">
-              <div className="space-y-6">
-                <div className="pb-4 border-b border-slate-800/70">
-                  <SmartSpaceLogo size={40} showTagline={true} theme="dark" />
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-[10px] font-bold uppercase tracking-wider">
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Governance Console</span>
-                  </div>
-                  <p className="text-xl sm:text-2xl font-black text-white tracking-tight pt-0.5">
-                    Platform Super Admin
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Authorized platform engineering and multi-university operations console.
-                  </p>
-                </div>
-
-                <ul className="space-y-3 text-xs text-slate-300 pt-1">
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span>Firebase Auth &amp; Firestore rules enforcement</span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span>Cross-campus conflict engine management</span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span>Institution registration verification</span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                    <span>Session-scoped administrative audit trail</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="pt-6 border-t border-slate-800/80 text-[11px] text-slate-300 flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                  Firebase Auth Protected
-                </span>
-                <span className="font-mono text-slate-300">HTTPS / TLS</span>
-              </div>
-            </div>
-
-            {/* Right Panel */}
-            <div className="lg:col-span-7 bg-white p-6 sm:p-10 flex flex-col justify-center space-y-6">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-indigo-700 text-xs font-bold uppercase tracking-wider">
-                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Restricted Access</span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  Super Admin Sign In
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Sign in with an authorized Google account verified against Firebase Authentication and Firestore platform governance rules.
-                </p>
-              </div>
-
-              {authError && (
-                <div
-                  role="alert"
-                  className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-start gap-2.5"
-                >
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="font-medium leading-relaxed">{authError}</span>
-                </div>
-              )}
-
-              <div className="space-y-4 pt-2">
-                <button
-                  type="button"
-                  disabled={isVerifying}
-                  onClick={handleGoogleSuperAdminLogin}
-                  className="w-full py-3.5 px-4 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2.5 cursor-pointer active:scale-98 min-h-[48px]"
-                >
-                  <KeyRound className="w-4 h-4" aria-hidden="true" />
-                  <span>{isVerifying ? 'Verifying with Firebase...' : 'Continue with Google (Firebase Auth)'}</span>
-                </button>
-              </div>
-
-              {/* Secure Platform Policy Notice */}
-              <div className="pt-4 border-t border-slate-100 space-y-2 text-center">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] text-slate-600 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                  <span>Authorized Personnel Only</span>
-                </div>
-                <p className="text-[11px] text-slate-600">
-                  Access is restricted to verified platform administrator accounts configured in Firestore and project governance rules.
-                </p>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
+      <AuthSplitLayout
+        persona="super_admin"
+        imageSrc={slateDuskImg}
+        imageAlt="Architectural slate facade illuminated softly at dusk"
+        visualKicker="Governance Console"
+        visualHeadlinePrefix="Platform governance"
+        visualHeadlineAccent="across campuses."
+        visualDescription="Multi-university oversight, institutional onboarding verification, and Firestore security enforcement from an isolated command surface."
+        highlights={[
+          {
+            title: 'Multi-Campus Isolation',
+            detail: 'Strict tenant boundaries governed by Firebase security rules.',
+          },
+          {
+            title: 'Institution Verification',
+            detail: 'Approve and provision new university deployments cleanly.',
+          },
+          {
+            title: 'Governance Audit Trail',
+            detail: 'Session-scoped visibility across platform configuration changes.',
+          },
+        ]}
+        formKicker="Restricted Platform Access"
+        formTitle="Super Admin Sign In"
+        formDescription="Continue with an authorized platform administrator Google account verified against Firebase Authentication and governance rules."
+        buttonLabel="Continue with Google"
+        loadingLabel="Verifying Firebase Governance..."
+        isLoading={isVerifying}
+        onSignIn={handleGoogleSuperAdminLogin}
+        error={authError}
+        guidanceNote="Access is strictly limited to verified platform administrator accounts provisioned in Firestore governance records."
+        primarySecondaryAction={{
+          prompt: 'Looking for campus-level controls?',
+          label: 'Switch to University Admin',
+          href: '/university/login',
+        }}
+      />
     );
   }
 

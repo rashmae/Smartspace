@@ -191,27 +191,25 @@ export const AdminFacilitiesView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 py-2">
-      {/* Notion Document Header */}
-      <div className="border-b border-slate-200 pb-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="font-semibold text-[#0077C8]">{currentInstitution.shortName} Facilities Office</span>
-            <span aria-hidden="true">·</span>
-            <span>Inventory Management</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 tracking-tight">
-            Campus Spaces &amp; Facility Catalog
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl">
-            Configure room capacities, equipment specifications, operating hours, and usage rules for {currentInstitution.name}.
-          </p>
+    <div className="space-y-5 py-1">
+      {/* Compact Catalog Toolbar */}
+      <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium">
+          <span className="font-bold text-[#0077C8]">{currentInstitution.shortName} Facilities Office</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">{totalCount} Handled</span>
+          {lockedFacilities.length > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums text-amber-700 font-semibold">{lockedFacilities.length} Locked in School</span>
+            </>
+          )}
         </div>
 
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer active:scale-[0.98] self-start md:self-auto shrink-0"
+          className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer active:scale-[0.98] self-start sm:self-auto shrink-0"
         >
           <PlusCircle className="w-4 h-4 text-emerald-400" />
           <span>Add Campus Facility</span>

@@ -47,6 +47,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
     cancelBooking,
     setActiveView,
     setCurrentRole,
+    addToast,
   } = useApp();
 
   const [primaryView, setPrimaryView] = useState<'list' | 'calendar'>('list');
@@ -129,21 +130,19 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   const rejectedCount = userBookings.filter((b) => b.status === 'rejected').length;
 
   return (
-    <div className="space-y-6">
-      {/* Notion Workspace Document Header */}
-      <div className="border-b border-slate-200 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="font-semibold text-[#0077C8]">{currentInstitution.shortName} Workspace</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{userBookings.length} total submissions</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
-            My Booking Requests &amp; Records
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Track submitted requests, monitor administrator clearances, and inspect digital entry permits.
-          </p>
+    <div className="space-y-5">
+      {/* Compact Workspace Action Bar */}
+      <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium">
+          <span className="font-bold text-[#0077C8]">{currentInstitution.shortName} Workspace</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">{userBookings.length} total submissions</span>
+          {pendingCount > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-semibold text-amber-700 tabular-nums">{pendingCount} pending clearance</span>
+            </>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -560,17 +559,32 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
           <CalendarCheck2 className="w-9 h-9 text-slate-300 mx-auto" />
           <h3 className="text-sm font-bold text-slate-900">No Booking Records Found</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {statusFilter !== 'all'
-              ? `You have no ${statusFilter} booking requests in this workspace.`
+            {statusFilter !== 'all' || searchQuery.trim()
+              ? 'No booking requests match your current search or status filter.'
               : 'You have not submitted any facility reservation requests yet.'}
           </p>
-          <button
-            type="button"
-            onClick={() => setActiveView('new-booking')}
-            className="px-4 py-2 bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
-          >
-            Submit Your First Request
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {(statusFilter !== 'all' || searchQuery.trim()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSearchQuery('');
+                  addToast('info', 'Filters Cleared', 'Showing all your booking requests.');
+                }}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+              >
+                Reset Filters
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveView('new-booking')}
+              className="px-4 py-2 bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+            >
+              Submit New Request
+            </button>
+          </div>
         </div>
       )}
         </>

@@ -53,6 +53,7 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
     currentInstitution,
     setSelectedFacility,
     setActiveView,
+    addToast,
   } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -136,76 +137,63 @@ export const FacilityDirectory: React.FC<FacilityDirectoryProps> = ({
     setSelectedUniversity('all');
     setSelectedType('All');
     setCapacityFilter('All');
+    addToast('info', 'Filters Cleared', 'Showing spaces across all participating universities.');
   };
 
   return (
-    <div className="space-y-8">
-      {/* 1. EDITORIAL WORKSPACE HEADER (Notion + Linear Restraint) */}
-      <div className="border-b border-slate-200 pb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium">
-            <span className="font-semibold text-[#0077C8]">Multi-University Facility Network</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{allInstitutions.length} Institutions Active</span>
-            <span aria-hidden="true">·</span>
-            <span className="tabular-nums">{allFacilities.length} Verified Spaces</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
-            Cross-University Facility Directory
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Browse participating campuses, inspect live 12-hour schedules, and submit conflict-checked reservation requests. Home campus:{' '}
-            <strong className="font-semibold text-slate-900">
-              {currentInstitution.name} ({currentInstitution.shortName})
-            </strong>
-            .
-          </p>
+    <div className="space-y-6">
+      {/* Compact Network Summary & Policy Quick-Filter Strip */}
+      <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium">
+          <span className="font-bold text-[#0077C8]">Multi-University Network</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">{allInstitutions.length} Institutions</span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">{allFacilities.length} Verified Spaces</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Home: <strong className="text-slate-900">{currentInstitution.shortName}</strong>
+          </span>
         </div>
 
-        <div className="lg:max-w-sm border-l border-slate-200 pl-4 text-xs text-slate-500 leading-relaxed space-y-2.5">
-          <div>
-            <span className="font-semibold text-slate-800 block mb-0.5">Inter-Campus Policy</span>
-            Partner universities accept external organization requests subject to host administrator clearance. Internal-only spaces are clearly noted.
-          </div>
-          <FloatingPanelRoot align="right">
-            <FloatingPanelTrigger
-              title="Campus Policy & Quick Filter"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-              <span>Policy Guide &amp; Quick Filters</span>
-            </FloatingPanelTrigger>
-            <FloatingPanelContent className="w-72">
-              <FloatingPanelHeader>
-                Inter-Campus Access Quick Filter
-              </FloatingPanelHeader>
-              <FloatingPanelBody className="space-y-1.5 p-2.5">
-                <FloatingPanelButton
-                  onClick={() => setSelectedUniversity(currentInstitution.id)}
-                >
-                  <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
-                  <span>Show Home Campus ({currentInstitution.shortName})</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton
-                  onClick={() => {
-                    setSelectedUniversity('all');
-                    setCapacityFilter('100+');
-                  }}
-                >
-                  <Users className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                  <span>Large Venues (100+ seats)</span>
-                </FloatingPanelButton>
-                <FloatingPanelButton onClick={clearAllFilters}>
-                  <LayoutGrid className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-                  <span>Show All Participating Campuses</span>
-                </FloatingPanelButton>
-              </FloatingPanelBody>
-              <FloatingPanelFooter>
-                <FloatingPanelCloseButton label="Close" />
-              </FloatingPanelFooter>
-            </FloatingPanelContent>
-          </FloatingPanelRoot>
-        </div>
+        <FloatingPanelRoot align="right">
+          <FloatingPanelTrigger
+            title="Campus Policy & Quick Filter"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+            <span>Policy Guide &amp; Quick Filters</span>
+          </FloatingPanelTrigger>
+          <FloatingPanelContent className="w-72">
+            <FloatingPanelHeader>
+              Inter-Campus Access Quick Filter
+            </FloatingPanelHeader>
+            <FloatingPanelBody className="space-y-1.5 p-2.5">
+              <FloatingPanelButton
+                onClick={() => setSelectedUniversity(currentInstitution.id)}
+              >
+                <Building2 className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                <span>Show Home Campus ({currentInstitution.shortName})</span>
+              </FloatingPanelButton>
+              <FloatingPanelButton
+                onClick={() => {
+                  setSelectedUniversity('all');
+                  setCapacityFilter('100+');
+                }}
+              >
+                <Users className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                <span>Large Venues (100+ seats)</span>
+              </FloatingPanelButton>
+              <FloatingPanelButton onClick={clearAllFilters}>
+                <LayoutGrid className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
+                <span>Show All Participating Campuses</span>
+              </FloatingPanelButton>
+            </FloatingPanelBody>
+            <FloatingPanelFooter>
+              <FloatingPanelCloseButton label="Close" />
+            </FloatingPanelFooter>
+          </FloatingPanelContent>
+        </FloatingPanelRoot>
       </div>
 
       {/* 2. AIRBNB-STYLE UNIFIED SEGMENTED SEARCH BAR + ICON CATEGORY RAIL */}

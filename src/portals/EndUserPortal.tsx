@@ -5,6 +5,8 @@ import { useConsent } from '../context/ConsentContext';
 import { BUSINESS_CONFIG } from '../config/business';
 import { PrivacyFormConsent } from '../components/PrivacyFormConsent';
 import SmartSpaceLogo from '../components/SmartSpaceLogo';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
+import campusCourtyardImg from '../assets/images/campus_sunlit_courtyard_1796547472066.jpg';
 import { FacilityDirectory } from '../components/FacilityDirectory';
 import { BookingForm, PrefilledBookingSlot } from '../components/BookingForm';
 import { MyBookingsView } from '../components/MyBookingsView';
@@ -144,103 +146,48 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
     };
 
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col font-sans text-slate-800 antialiased">
-        <header className="bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/');
-              }}
-              className="cursor-pointer hover:opacity-90 whitespace-nowrap shrink-0"
-              aria-label="SmartSpace Home"
-            >
-              <SmartSpaceLogo size={30} compact={true} showTagline={false} />
-            </a>
-            <a
-              href="/access"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/access');
-              }}
-              className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Access Gateway</span>
-            </a>
-          </div>
-        </header>
-
-        <main className="flex-1 flex items-center justify-center p-4 py-12">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xs p-8 space-y-6">
-            <div className="text-center space-y-3">
-              <div className="flex justify-center pb-1">
-                <SmartSpaceLogo variant="mark-only" size={64} prominent={true} />
-              </div>
-              <h1 className="text-2xl font-extrabold text-slate-950 tracking-tight">
-                End-User Sign In
-              </h1>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Sign in with your verified Google account to inspect campus availability and submit facility reservation requests.
-              </p>
-            </div>
-
-            {loginError && (
-              <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{loginError}</span>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <button
-                type="button"
-                disabled={isSigningIn}
-                onClick={handleGoogleUserLogin}
-                className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-              >
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>{isSigningIn ? 'Signing in with Google...' : 'Sign in with Google'}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-
-              <p className="text-[11px] text-slate-600 text-center leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3">
-                First-time user? If your Google account does not have a campus profile yet, you will be guided to complete registration.
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-slate-100 text-center space-y-2 text-xs text-slate-500">
-              <p>
-                Don't have an account yet?{' '}
-                <a
-                  href="/user/register"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/user/register');
-                  }}
-                  className="font-bold text-[#0077C8] hover:underline cursor-pointer"
-                >
-                  Create End-User Account
-                </a>
-              </p>
-              <p>
-                Representing a university administration?{' '}
-                <a
-                  href="/university/login"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate('/university/login');
-                  }}
-                  className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                >
-                  Go to University Admin Login
-                </a>
-              </p>
-            </div>
-          </div>
-        </main>
-      </div>
+      <AuthSplitLayout
+        persona="user"
+        imageSrc={campusCourtyardImg}
+        imageAlt="Sunlit university campus courtyard and student gathering plaza"
+        visualKicker="Campus Booking Portal"
+        visualHeadlinePrefix="Reserve every campus space,"
+        visualHeadlineAccent="without overlap."
+        visualDescription="Inspect live facility timelines across lecture halls, labs, and auditoriums before submitting conflict-checked reservation requests."
+        highlights={[
+          {
+            title: 'Live Availability',
+            detail: 'View open slots and operating rules per venue before booking.',
+          },
+          {
+            title: 'Conflict Guard',
+            detail: 'Automatic schedule checks prevent double-booked campus spaces.',
+          },
+          {
+            title: 'Digital QR Passes',
+            detail: 'Approved permits generate instant gate verification codes.',
+          },
+        ]}
+        formKicker="End-User Workspace"
+        formTitle="Sign in to SmartSpace"
+        formDescription="Use your verified Google account to browse campus facilities, submit requests, and track reservation permits."
+        buttonLabel="Continue with Google"
+        loadingLabel="Signing in with Google..."
+        isLoading={isSigningIn}
+        onSignIn={handleGoogleUserLogin}
+        error={loginError}
+        guidanceNote="First-time requester? If your Google account does not have a campus profile yet, we will guide you straight to registration."
+        primarySecondaryAction={{
+          prompt: "Don't have a requester profile?",
+          label: 'Create End-User Account',
+          href: '/user/register',
+        }}
+        alternateAction={{
+          prompt: 'Managing university facilities?',
+          label: 'Go to University Admin Login',
+          href: '/university/login',
+        }}
+      />
     );
   }
 
