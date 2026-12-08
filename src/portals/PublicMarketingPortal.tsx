@@ -1254,9 +1254,13 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         <section
           id="pricing"
-          className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200"
+          className="relative py-24 lg:py-32 bg-[#FAF9F6] border-b border-slate-200/80 overflow-x-clip"
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(0,119,200,0.06),transparent_72%)]"
+          />
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <SaaSPricingMatrix showFaq={false} />
           </div>
         </section>

@@ -1,13 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
-  CheckCircle2,
-  X,
+  Check,
+  Minus,
   ChevronDown,
   ChevronUp,
   ArrowRight,
   CornerUpLeft,
-  Info,
 } from 'lucide-react';
 import { useRouter } from '../router/RouterContext';
 import { BUSINESS_CONFIG } from '../config/business';
@@ -27,6 +26,13 @@ import {
 interface SaaSPricingMatrixProps {
   showFaq?: boolean;
 }
+
+const PLAN_KICKERS: Record<PricingPlan['id'], string> = {
+  'free-pilot': '01 · 60-Day Evaluation',
+  basic: '02 · Single Campus',
+  professional: '03 · Recommended · Full Workflow',
+  enterprise: '04 · Multi-Campus System',
+};
 
 /** Smooth 200ms numeric transition when billing interval toggles (instant under reduced motion). */
 function useAnimatedCurrency(target: number, disabled: boolean): number {
@@ -95,16 +101,20 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
       : `${formatPHPSpoken(plan.monthlyPrice)} per month, planned rate.`;
 
   const fnLinkClass = isDarkCard
-    ? 'inline-flex items-center justify-center min-w-[22px] min-h-[22px] px-1 text-[11px] font-bold text-[#FDB813] hover:text-amber-300 hover:underline rounded'
-    : 'inline-flex items-center justify-center min-w-[22px] min-h-[22px] px-1 text-[11px] font-bold text-[#0077C8] hover:text-[#005a99] hover:underline rounded';
+    ? 'inline-flex items-center justify-center min-w-[20px] min-h-[20px] px-0.5 text-[11px] font-bold text-[#FDE68A] hover:text-white hover:underline rounded'
+    : 'inline-flex items-center justify-center min-w-[20px] min-h-[20px] px-0.5 text-[11px] font-bold text-[#0077C8] hover:text-[#005a99] hover:underline rounded';
 
   return (
-    <div className={`pt-4 border-t ${isDarkCard ? 'border-slate-800' : 'border-slate-100'} space-y-2`}>
+    <div
+      className={`pt-5 border-t space-y-2.5 ${
+        isDarkCard ? 'border-white/12' : 'border-slate-200/75'
+      }`}
+    >
       <div className="flex items-baseline gap-1.5 flex-wrap">
         <span className="sr-only">{spokenSummary}</span>
         <span
           aria-hidden="true"
-          className={`text-4xl leading-none font-black tracking-tight tabular-nums ${
+          className={`text-[2.35rem] xl:text-[2.5rem] leading-none font-bold tracking-[-0.03em] tabular-nums ${
             isDarkCard ? 'text-white' : 'text-[#0B1528]'
           }`}
         >
@@ -113,14 +123,14 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
         {!isFree && (
           <span
             aria-hidden="true"
-            className={`text-xs font-semibold ${
-              isDarkCard ? 'text-slate-300' : 'text-slate-600'
+            className={`text-xs font-medium ${
+              isDarkCard ? 'text-slate-300' : 'text-slate-500'
             }`}
           >
-            / month
+            / mo
           </span>
         )}
-        <span className="inline-flex items-center gap-0.5 self-start">
+        <span className="inline-flex items-center gap-0.5 self-start -mt-0.5">
           {plan.priceFootnotes.map((fnNum, idx) => {
             const originId = `fn-ref-${plan.id}-price-${fnNum}`;
             return (
@@ -151,9 +161,9 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
         </span>
       </div>
 
-      <div className="min-h-[42px] flex flex-col justify-start">
+      <div className="min-h-[44px] flex flex-col justify-start">
         {isFree ? (
-          <div className="flex items-center gap-1 flex-wrap text-xs font-semibold text-amber-800">
+          <div className="flex items-center gap-1 flex-wrap text-xs font-medium text-amber-800">
             <span>{plan.durationNote}</span>
             <a
               id={`fn-ref-${plan.id}-window-4`}
@@ -170,17 +180,14 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
           </div>
         ) : billing === 'annual' ? (
           <div className="space-y-1">
-            <div className="flex items-center flex-wrap gap-1.5 text-xs">
+            <div className="flex items-center flex-wrap gap-1.5 text-xs tabular-nums">
               <span className={isDarkCard ? 'text-slate-200 font-medium' : 'text-slate-700 font-medium'}>
-                Billed {formatPHP(plan.annualPrice)} / yr
+                Billed {formatPHP(plan.annualPrice)}/yr
               </span>
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                  isDarkCard
-                    ? 'bg-[#FDB813] text-[#0B1528]'
-                    : 'bg-blue-50 text-[#0077C8] border border-blue-200'
-                }`}
-              >
+              <span aria-hidden="true" className={isDarkCard ? 'text-white/30' : 'text-slate-300'}>
+                ·
+              </span>
+              <span className={isDarkCard ? 'text-[#FDE68A] font-semibold' : 'text-[#0077C8] font-semibold'}>
                 2 months free
               </span>
               <a
@@ -197,18 +204,26 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
               </a>
             </div>
             {plan.effectiveRatePerFacility && (
-              <p className={`text-[11px] font-medium ${isDarkCard ? 'text-[#FDB813]' : 'text-slate-600'}`}>
+              <p
+                className={`text-[11px] font-medium tabular-nums ${
+                  isDarkCard ? 'text-slate-300' : 'text-slate-500'
+                }`}
+              >
                 {formatPHP(plan.effectiveRatePerFacility)}/venue at {plan.maxFacilities}-venue cap
               </p>
             )}
           </div>
         ) : (
           <div className="space-y-1">
-            <p className={`text-xs font-medium ${isDarkCard ? 'text-[#FDB813]' : 'text-amber-800'}`}>
-              Planned monthly rate · Billing not open yet
+            <p className={`text-xs font-medium ${isDarkCard ? 'text-[#FDE68A]' : 'text-amber-800'}`}>
+              Planned monthly rate · Pilot active
             </p>
             {plan.effectiveRatePerFacility && (
-              <p className={`text-[11px] font-medium ${isDarkCard ? 'text-slate-300' : 'text-slate-600'}`}>
+              <p
+                className={`text-[11px] font-medium tabular-nums ${
+                  isDarkCard ? 'text-slate-300' : 'text-slate-500'
+                }`}
+              >
                 {formatPHP(plan.effectiveRatePerFacility)}/venue at {plan.maxFacilities}-venue cap
               </p>
             )}
@@ -235,6 +250,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
   const annualRadioRef = useRef<HTMLButtonElement>(null);
   const radioGroupId = useId();
   const toggleThumbId = useId();
+  const filterThumbId = useId();
 
   const visibleComparisonCategories = useMemo(() => {
     if (compareCategory === 'all') return COMPARISON_CATEGORIES;
@@ -306,7 +322,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
           handleJumpToFootnote(cell.footnote!, `fn-ref-table-${rowId}-${planId}`);
         }}
         aria-label={`Footnote ${cell.footnote} for ${planName}`}
-        className="inline-flex items-center justify-center min-w-[24px] min-h-[24px] text-[11px] font-bold text-[#0077C8] hover:underline rounded"
+        className="inline-flex items-center justify-center min-w-[20px] min-h-[20px] text-[11px] font-bold text-[#0077C8] hover:underline rounded"
       >
         <sup>{cell.footnote}</sup>
       </a>
@@ -314,12 +330,15 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
 
     if (cell.type === 'included') {
       return (
-        <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800">
-          <CheckCircle2
-            className={`w-4 h-4 shrink-0 ${isPro ? 'text-[#0077C8]' : 'text-[#3f7d0a]'}`}
-            aria-hidden="true"
-          />
-          <span>{cell.label || 'Included'}</span>
+        <span className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#0B1528]">
+          <span
+            className={`w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0 ${
+              isPro ? 'bg-[#0077C8]/12 text-[#0077C8]' : 'bg-emerald-50 text-emerald-700'
+            }`}
+          >
+            <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+          </span>
+          <span className="sr-only">{cell.label || 'Included'}</span>
           {fnButton}
         </span>
       );
@@ -327,9 +346,9 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
 
     if (cell.type === 'not-included') {
       return (
-        <span className="inline-flex items-center justify-center gap-1.5 text-xs text-slate-500">
-          <X className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-          <span>{cell.label || 'Not included'}</span>
+        <span className="inline-flex items-center justify-center gap-1 text-xs text-slate-400">
+          <Minus className="w-4 h-4 text-slate-300 shrink-0" aria-hidden="true" />
+          <span className="sr-only">{cell.label || 'Not included'}</span>
           {fnButton}
         </span>
       );
@@ -337,8 +356,8 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
 
     return (
       <span
-        className={`inline-flex items-center justify-center gap-0.5 text-xs ${
-          isPro ? 'font-bold text-[#0077C8]' : 'font-semibold text-slate-800'
+        className={`inline-flex items-center justify-center gap-0.5 text-xs tabular-nums ${
+          isPro ? 'font-bold text-[#0077C8]' : 'font-semibold text-[#0B1528]'
         }`}
       >
         <span>{cell.text}</span>
@@ -348,117 +367,138 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
   };
 
   return (
-    <div className="space-y-12">
-      {/* Header + Billing Toggle */}
-      <div className="text-center max-w-3xl mx-auto space-y-5">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-          {BUSINESS_CONFIG.stage} · Planned Institutional Pricing
-        </p>
-        <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight leading-tight">
-          Simple Pricing for Campus Facilities
-        </h2>
-        <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-          Transparent planned Philippine Peso (PHP) tiers for colleges and universities. Billing is not open yet—join the free 60-day pilot to evaluate SmartSpace on campus.
-        </p>
-
-        {/* Explicit Pilot Notice + Direct Support Link */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <div className="inline-flex items-center gap-2 bg-amber-50 px-4 py-2 rounded-xl border border-amber-200 text-xs font-semibold text-amber-900">
-            <Info className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
-            <span>Free 60-day pilot · No online payments accepted yet</span>
+    <div className="space-y-14">
+      {/* ASYMMETRIC ARCHITECTURAL HEADER + BILLING SWITCHER */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <div className="lg:col-span-7 space-y-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0077C8]">
+            {BUSINESS_CONFIG.stage} · Institutional Pricing Matrix
+          </p>
+          <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-bold text-[#0B1528] tracking-[-0.03em] leading-[1.06]">
+            Transparent campus pricing,{' '}
+            <span className="font-editorial italic font-normal text-[#0077C8]">
+              built to scale.
+            </span>
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+            Planned Philippine Peso tiers designed for colleges and multi-campus university systems. Billing is not open yet—start with a zero-cost 60-day evaluation window.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600 pt-1">
+            <span className="font-medium text-amber-800">
+              No online payments collected during pilot
+            </span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <a
+              href={BUSINESS_CONFIG.supportMailto}
+              className="font-semibold text-[#0077C8] hover:underline whitespace-nowrap"
+            >
+              {BUSINESS_CONFIG.supportEmailLabel}
+            </a>
           </div>
-          <a
-            href={BUSINESS_CONFIG.supportMailto}
-            className="inline-flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[#0077C8] hover:border-[#0077C8] hover:bg-blue-50 transition-colors"
-          >
-            <span>{BUSINESS_CONFIG.supportEmailLabel}</span>
-          </a>
         </div>
 
-        {/* Monthly / Annual Segmented Radiogroup Toggle */}
-        <div className="pt-2 flex flex-col items-center gap-2">
-          <div
-            role="radiogroup"
-            aria-labelledby={radioGroupId}
-            className="inline-flex p-1.5 bg-white rounded-2xl border border-slate-200 gap-1 shadow-xs"
-          >
-            <span id={radioGroupId} className="sr-only">
-              Billing frequency
-            </span>
-
-            <button
-              ref={monthlyRadioRef}
-              type="button"
-              role="radio"
-              aria-checked={billing === 'monthly'}
-              tabIndex={billing === 'monthly' ? 0 : -1}
-              onClick={() => setBilling('monthly')}
-              onKeyDown={(e) => handleToggleKeyDown(e, 'monthly')}
-              className={`relative min-h-[40px] px-5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                billing === 'monthly'
-                  ? 'text-slate-950'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+        {/* Sculpted Billing Interval Switcher */}
+        <div className="lg:col-span-5 flex lg:justify-end">
+          <div className="inline-flex flex-col items-start lg:items-end gap-2">
+            <div
+              role="radiogroup"
+              aria-labelledby={radioGroupId}
+              className="inline-flex p-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs gap-1"
             >
-              {billing === 'monthly' && (
-                <motion.span
-                  layoutId={`billing-thumb-${toggleThumbId}`}
-                  transition={
-                    shouldReduceMotion
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 420, damping: 32 }
-                  }
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-slate-100 rounded-xl border border-slate-200/80"
-                />
-              )}
-              <span className="relative z-10">Monthly</span>
-            </button>
-
-            <button
-              ref={annualRadioRef}
-              type="button"
-              role="radio"
-              aria-checked={billing === 'annual'}
-              tabIndex={billing === 'annual' ? 0 : -1}
-              onClick={() => setBilling('annual')}
-              onKeyDown={(e) => handleToggleKeyDown(e, 'annual')}
-              className={`relative min-h-[40px] px-5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-2 ${
-                billing === 'annual'
-                  ? 'text-slate-950'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {billing === 'annual' && (
-                <motion.span
-                  layoutId={`billing-thumb-${toggleThumbId}`}
-                  transition={
-                    shouldReduceMotion
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 420, damping: 32 }
-                  }
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-slate-100 rounded-xl border border-slate-200/80"
-                />
-              )}
-              <span className="relative z-10">Annual</span>
-              <span className="relative z-10 px-2 py-0.5 rounded-md bg-[#0077C8] text-white text-[10px] font-bold">
-                2 months free
+              <span id={radioGroupId} className="sr-only">
+                Billing frequency
               </span>
-            </button>
+
+              <button
+                ref={monthlyRadioRef}
+                type="button"
+                role="radio"
+                aria-checked={billing === 'monthly'}
+                tabIndex={billing === 'monthly' ? 0 : -1}
+                onClick={() => setBilling('monthly')}
+                onKeyDown={(e) => handleToggleKeyDown(e, 'monthly')}
+                className={`relative min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  billing === 'monthly'
+                    ? 'text-white'
+                    : 'text-slate-600 hover:text-[#0B1528]'
+                }`}
+              >
+                {billing === 'monthly' && (
+                  <motion.span
+                    layoutId={`billing-thumb-${toggleThumbId}`}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 460, damping: 34 }
+                    }
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-[#0B1528] rounded-xl"
+                  />
+                )}
+                <span className="relative z-10">Monthly</span>
+              </button>
+
+              <button
+                ref={annualRadioRef}
+                type="button"
+                role="radio"
+                aria-checked={billing === 'annual'}
+                tabIndex={billing === 'annual' ? 0 : -1}
+                onClick={() => setBilling('annual')}
+                onKeyDown={(e) => handleToggleKeyDown(e, 'annual')}
+                className={`relative min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer inline-flex items-center gap-2 whitespace-nowrap ${
+                  billing === 'annual'
+                    ? 'text-white'
+                    : 'text-slate-600 hover:text-[#0B1528]'
+                }`}
+              >
+                {billing === 'annual' && (
+                  <motion.span
+                    layoutId={`billing-thumb-${toggleThumbId}`}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 460, damping: 34 }
+                    }
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-[#0B1528] rounded-xl"
+                  />
+                )}
+                <span className="relative z-10">Annual</span>
+                <span
+                  className={`relative z-10 text-[11px] font-semibold ${
+                    billing === 'annual' ? 'text-[#FDE68A]' : 'text-[#0077C8]'
+                  }`}
+                >
+                  2 months free
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 4 Plan Cards Grid */}
+      {/* 4 TIER CARDS GRID */}
       <div
         id="pricing-cards"
         tabIndex={-1}
-        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch focus:outline-none"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch focus:outline-none"
       >
         {PRICING_PLANS.map((plan, idx) => {
           const isPro = Boolean(plan.isHighlighted);
+          const isPilot = plan.id === 'free-pilot';
+          const isEnterprise = plan.id === 'enterprise';
           const headingId = `plan-title-${plan.id}`;
+
+          const cardSurfaceClass = isPro
+            ? 'bg-[#0B1528] text-white border border-[#1E3A63] shadow-[0_28px_60px_-24px_rgba(11,21,40,0.55)]'
+            : isEnterprise
+              ? 'bg-[#F3F5F9] text-[#0B1528] border border-slate-200/90 hover:border-slate-300'
+              : isPilot
+                ? 'bg-white/90 text-[#0B1528] border border-dashed border-slate-300 hover:border-slate-400'
+                : 'bg-white text-[#0B1528] border border-slate-200/90 hover:border-slate-300 hover:shadow-[0_20px_44px_-28px_rgba(11,21,40,0.22)]';
 
           return (
             <motion.article
@@ -466,44 +506,54 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
               id={`plan-${plan.id}`}
               tabIndex={-1}
               aria-labelledby={headingId}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 28 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.12 }}
               transition={
                 shouldReduceMotion
                   ? { duration: 0 }
                   : {
-                      duration: 0.45,
-                      delay: idx * 0.08,
+                      duration: 0.4,
+                      delay: idx * 0.06,
                       ease: [0.16, 1, 0.3, 1],
                     }
               }
-              className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 relative focus:outline-none ${
-                isPro
-                  ? 'bg-[#0B1528] text-white border-2 border-[#0077C8] shadow-2xl'
-                  : 'bg-white text-slate-900 border border-slate-200 shadow-xs hover:shadow-md hover:-translate-y-0.5'
-              }`}
+              className={`rounded-[24px] p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 relative overflow-hidden focus:outline-none ${cardSurfaceClass}`}
             >
-              {plan.highlightLabel && (
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-[#0077C8] text-white">
-                    {plan.highlightLabel}
-                  </span>
-                </div>
+              {/* Subtle top architectural sheen on featured dark tier */}
+              {isPro && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#38BDF8]/80 to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-24 -right-24 w-56 h-56 rounded-full bg-[#0077C8]/20 blur-3xl"
+                  />
+                </>
               )}
 
-              <div className="space-y-5 flex-1">
-                <div>
+              <div className="relative z-10 space-y-5 flex-1 flex flex-col">
+                {/* Plan Header */}
+                <div className="space-y-2.5">
+                  <p
+                    className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
+                      isPro ? 'text-[#FDE68A]' : 'text-[#0077C8]'
+                    }`}
+                  >
+                    {PLAN_KICKERS[plan.id]}
+                  </p>
                   <h3
                     id={headingId}
-                    className={`text-xl font-black tracking-tight ${
+                    className={`text-2xl font-bold tracking-[-0.02em] ${
                       isPro ? 'text-white' : 'text-[#0B1528]'
                     }`}
                   >
                     {plan.name}
                   </h3>
                   <p
-                    className={`text-xs mt-2 leading-relaxed min-h-[38px] ${
+                    className={`text-xs leading-relaxed min-h-[48px] ${
                       isPro ? 'text-slate-300' : 'text-slate-600'
                     }`}
                   >
@@ -511,6 +561,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                   </p>
                 </div>
 
+                {/* Price Block */}
                 <PlanPriceDisplay
                   plan={plan}
                   billing={billing}
@@ -519,6 +570,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                   onJumpToFootnote={handleJumpToFootnote}
                 />
 
+                {/* Primary CTA */}
                 <div>
                   <a
                     href="/request-demo"
@@ -527,38 +579,51 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                       navigate('/request-demo');
                     }}
                     aria-label={
-                      plan.id === 'free-pilot'
+                      isPilot
                         ? 'Join the free pilot — Free Pilot plan'
                         : `Request a demo for the ${plan.name} plan`
                     }
-                    className={`w-full min-h-[44px] py-3 px-4 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 ${
+                    className={`group w-full min-h-[46px] py-3 px-4 rounded-xl text-xs font-semibold transition-all duration-150 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.985] whitespace-nowrap ${
                       isPro
-                        ? 'bg-[#0077C8] hover:bg-[#0060a3] text-white shadow-blue-900/30'
-                        : 'bg-slate-900 hover:bg-[#0B1528] text-white'
+                        ? 'bg-[#0077C8] hover:bg-[#1086D8] text-white shadow-[0_12px_28px_-10px_rgba(0,119,200,0.75)]'
+                        : isPilot
+                          ? 'bg-[#0B1528] hover:bg-[#162744] text-white'
+                          : 'bg-white hover:bg-[#0B1528] text-[#0B1528] hover:text-white border border-slate-300/90 hover:border-[#0B1528]'
                     }`}
                   >
                     <span>{plan.ctaLabel}</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      className="w-4 h-4 shrink-0 group-hover:translate-x-0.5 transition-transform duration-150"
+                      aria-hidden="true"
+                    />
                   </a>
                 </div>
 
-                <div className={`pt-4 border-t ${isPro ? 'border-slate-800' : 'border-slate-100'} space-y-3`}>
+                {/* Included Features */}
+                <div
+                  className={`pt-5 border-t flex-1 space-y-3 ${
+                    isPro ? 'border-white/12' : 'border-slate-200/75'
+                  }`}
+                >
                   <p
-                    className={`text-[11px] font-bold uppercase tracking-wider ${
-                      isPro ? 'text-slate-300' : 'text-slate-600'
+                    className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${
+                      isPro ? 'text-slate-300' : 'text-slate-500'
                     }`}
                   >
-                    Includes
+                    Included
                   </p>
                   <ul className="space-y-2.5 text-xs leading-snug">
                     {plan.included.map((item) => (
                       <li key={item} className="flex items-start gap-2.5">
-                        <CheckCircle2
-                          className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            isPro ? 'text-[#8CC63F]' : 'text-[#0077C8]'
+                        <span
+                          className={`w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 mt-0.5 ${
+                            isPro
+                              ? 'bg-[#8CC63F]/20 text-[#8CC63F]'
+                              : 'bg-[#0077C8]/10 text-[#0077C8]'
                           }`}
-                          aria-hidden="true"
-                        />
+                        >
+                          <Check className="w-2.5 h-2.5 stroke-[2.75]" aria-hidden="true" />
+                        </span>
                         <span className={isPro ? 'text-slate-200' : 'text-slate-700'}>
                           {item}
                         </span>
@@ -572,7 +637,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                         type="button"
                         aria-expanded={showPilotExclusions}
                         onClick={() => setShowPilotExclusions((v) => !v)}
-                        className="text-[11px] font-bold text-slate-500 hover:text-[#0077C8] inline-flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-semibold text-slate-500 hover:text-[#0077C8] inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <span>
                           {showPilotExclusions
@@ -585,30 +650,40 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                           <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </button>
-                      {showPilotExclusions && (
-                        <ul className="space-y-1.5 text-xs leading-snug mt-2.5 pt-2.5 border-t border-slate-100">
-                          {plan.notIncluded.map((item) => (
-                            <li key={item} className="flex items-start gap-2">
-                              <X
-                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400"
-                                aria-hidden="true"
-                              />
-                              <span className="text-slate-500">
-                                <span className="sr-only">Not included: </span>
-                                {item}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+
+                      <AnimatePresence initial={false}>
+                        {showPilotExclusions && (
+                          <motion.ul
+                            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+                            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
+                            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                            transition={{ duration: shouldReduceMotion ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            className="overflow-hidden space-y-1.5 text-xs leading-snug mt-2.5 pt-2.5 border-t border-slate-200/70"
+                          >
+                            {plan.notIncluded.map((item) => (
+                              <li key={item} className="flex items-start gap-2">
+                                <Minus
+                                  className="w-3.5 h-3.5 shrink-0 mt-0.5 text-slate-400"
+                                  aria-hidden="true"
+                                />
+                                <span className="text-slate-500">
+                                  <span className="sr-only">Not included: </span>
+                                  {item}
+                                </span>
+                              </li>
+                            ))}
+                          </motion.ul>
+                        )}
+                      </AnimatePresence>
                     </div>
                   )}
                 </div>
               </div>
 
+              {/* Scope & Capacity Limits Footer */}
               <div
-                className={`pt-5 mt-6 border-t space-y-1.5 ${
-                  isPro ? 'border-slate-800' : 'border-slate-100'
+                className={`relative z-10 pt-4 mt-6 border-t space-y-1.5 ${
+                  isPro ? 'border-white/12' : 'border-slate-200/75'
                 }`}
               >
                 {plan.limits.map((limit, limitIdx) => {
@@ -632,8 +707,8 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                             handleJumpToFootnote(primaryFn, originId);
                           }}
                           aria-label={`Footnote ${primaryFn} for ${plan.name} limits`}
-                          className={`inline-flex items-center justify-center min-w-[22px] min-h-[22px] ml-0.5 text-[11px] font-bold hover:underline rounded align-baseline ${
-                            isPro ? 'text-[#FDB813]' : 'text-[#0077C8]'
+                          className={`inline-flex items-center justify-center min-w-[20px] min-h-[20px] ml-0.5 text-[11px] font-bold hover:underline rounded align-baseline ${
+                            isPro ? 'text-[#FDE68A]' : 'text-[#0077C8]'
                           }`}
                         >
                           <sup>{primaryFn}</sup>
@@ -648,70 +723,93 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
         })}
       </div>
 
-      {/* Filterable Side-by-Side Comparison Matrix */}
+      {/* FILTERABLE ARCHITECTURAL COMPARISON MATRIX */}
       <section
         aria-labelledby="compare-plans-heading"
-        className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6"
+        className="bg-white rounded-[24px] border border-slate-200/90 overflow-hidden shadow-2xs"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* Matrix Header & Segmented Filter */}
+        <div className="p-6 sm:p-8 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1">
             <h3
               id="compare-plans-heading"
-              className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight"
+              className="text-xl sm:text-2xl font-bold text-[#0B1528] tracking-[-0.02em]"
             >
               Compare plans by capability
             </h3>
             <p className="text-xs sm:text-sm text-slate-600">
-              Filter by category or inspect every planned institutional capability side-by-side.
+              Filter by operational domain or inspect all planned campus capabilities side by side.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="tablist"
+            aria-label="Filter comparison categories"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 rounded-xl border border-slate-200/70"
+          >
             {[
               { id: 'all', label: 'All capabilities' },
               ...COMPARISON_CATEGORIES.map((c) => ({ id: c.id, label: c.title })),
-            ].map((filter) => (
-              <button
-                key={filter.id}
-                type="button"
-                onClick={() => setCompareCategory(filter.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  compareCategory === filter.id
-                    ? 'bg-[#0B1528] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {filter.label}
-              </button>
-            ))}
+            ].map((filter) => {
+              const active = compareCategory === filter.id;
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCompareCategory(filter.id)}
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    active ? 'text-[#0B1528]' : 'text-slate-600 hover:text-[#0B1528]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`compare-filter-${filterThumbId}`}
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 34 }
+                      }
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-white rounded-lg shadow-2xs border border-slate-200/80"
+                    />
+                  )}
+                  <span className="relative z-10">{filter.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <button
-          type="button"
-          aria-expanded={mobileTableOpen}
-          aria-controls="compare-plans-table-wrap"
-          onClick={() => setMobileTableOpen((v) => !v)}
-          className="sm:hidden w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 hover:bg-slate-100 cursor-pointer"
-        >
-          <span>{mobileTableOpen ? 'Hide comparison table' : 'Show comparison table'}</span>
-          {mobileTableOpen ? (
-            <ChevronUp className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
-          )}
-        </button>
+        {/* Mobile Table Toggle */}
+        <div className="p-4 sm:hidden border-b border-slate-100">
+          <button
+            type="button"
+            aria-expanded={mobileTableOpen}
+            aria-controls="compare-plans-table-wrap"
+            onClick={() => setMobileTableOpen((v) => !v)}
+            className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-[#0B1528] hover:bg-slate-100 cursor-pointer"
+          >
+            <span>{mobileTableOpen ? 'Hide comparison matrix' : 'Show comparison matrix'}</span>
+            {mobileTableOpen ? (
+              <ChevronUp className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
+            )}
+          </button>
+        </div>
 
         <div
           id="compare-plans-table-wrap"
           className={`${mobileTableOpen ? 'block' : 'hidden'} sm:block overflow-x-auto sm:overflow-visible`}
         >
-          <table className="w-full min-w-[680px] text-xs text-left border-collapse">
+          <table className="w-full min-w-[700px] text-xs text-left border-collapse">
             <thead className="sm:sticky sm:top-[68px] sm:z-20 bg-white/95 sm:backdrop-blur-md">
-              <tr className="border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
+              <tr className="border-b border-slate-200 text-slate-600">
                 <th
                   scope="col"
-                  className="py-3.5 px-4 font-bold text-slate-800 sticky left-0 z-10 bg-white sm:bg-transparent min-w-[220px]"
+                  className="py-4 px-6 font-semibold text-[11px] uppercase tracking-[0.12em] text-slate-500 sticky left-0 z-10 bg-white sm:bg-transparent min-w-[240px]"
                 >
                   Capability
                 </th>
@@ -719,22 +817,22 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                   <th
                     key={plan.id}
                     scope="col"
-                    className={`py-3.5 px-4 text-center font-bold min-w-[115px] ${
+                    className={`py-4 px-4 text-center min-w-[125px] ${
                       plan.isHighlighted
-                        ? 'text-[#0077C8] bg-blue-50/40 rounded-t-xl'
-                        : 'text-slate-800'
+                        ? 'bg-[#0077C8]/[0.05] text-[#0077C8]'
+                        : 'text-[#0B1528]'
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <div>{plan.name}</div>
-                      <div className="text-[11px] font-semibold normal-case text-slate-600 tabular-nums">
+                      <div className="text-xs font-bold tracking-tight">{plan.name}</div>
+                      <div className="text-[11px] font-medium text-slate-500 tabular-nums">
                         {plan.monthlyPrice === 0
-                          ? `${formatPHP(0)} / 60d`
+                          ? `${formatPHP(0)} · 60 days`
                           : `${formatPHP(
                               billing === 'annual'
                                 ? plan.annualMonthlyEquivalent
                                 : plan.monthlyPrice
-                            )}/mo`}
+                            )} / mo`}
                       </div>
                     </div>
                   </th>
@@ -745,20 +843,20 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
             <tbody className="divide-y divide-slate-100">
               {visibleComparisonCategories.map((category) => (
                 <React.Fragment key={category.id}>
-                  <tr className="bg-slate-50/90">
+                  <tr className="bg-[#FAF9F6]">
                     <th
                       scope="colgroup"
                       colSpan={5}
-                      className="py-2.5 px-4 font-black text-slate-800 uppercase tracking-wider text-[10px]"
+                      className="py-2.5 px-6 font-semibold text-[#0B1528] uppercase tracking-[0.12em] text-[10px]"
                     >
                       {category.title}
                     </th>
                   </tr>
                   {category.rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                       <th
                         scope="row"
-                        className="py-3.5 px-4 font-medium text-slate-800 sticky left-0 bg-white z-10"
+                        className="py-3.5 px-6 font-medium text-slate-700 sticky left-0 bg-white z-10"
                       >
                         <span>{row.feature}</span>
                         {row.footnote && (
@@ -773,7 +871,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                               );
                             }}
                             aria-label={`Footnote ${row.footnote} for ${row.feature}`}
-                            className="inline-flex items-center justify-center min-w-[22px] min-h-[22px] ml-0.5 text-[11px] font-bold text-[#0077C8] hover:underline rounded"
+                            className="inline-flex items-center justify-center min-w-[20px] min-h-[20px] ml-0.5 text-[11px] font-bold text-[#0077C8] hover:underline rounded"
                           >
                             <sup>{row.footnote}</sup>
                           </a>
@@ -783,7 +881,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                         <td
                           key={plan.id}
                           className={`py-3.5 px-4 text-center ${
-                            plan.isHighlighted ? 'bg-blue-50/30' : ''
+                            plan.isHighlighted ? 'bg-[#0077C8]/[0.035]' : ''
                           }`}
                         >
                           {renderComparisonCell(
@@ -804,15 +902,15 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
         </div>
       </section>
 
-      {/* Compact Billing & Pilot FAQ */}
+      {/* Compact Billing & Pilot FAQ (when enabled) */}
       {showFaq && (
         <section
           aria-labelledby="pricing-faq-heading"
-          className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5"
+          className="bg-white rounded-[24px] border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <h3 id="pricing-faq-heading" className="text-lg sm:text-xl font-black text-slate-950">
+              <h3 id="pricing-faq-heading" className="text-lg sm:text-xl font-bold text-[#0B1528]">
                 Billing &amp; Pilot Clarifications
               </h3>
               <p className="text-xs text-slate-600">
@@ -822,7 +920,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
             <button
               type="button"
               onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.privacy)}
-              className="text-xs font-bold text-[#0077C8] hover:underline text-left sm:text-right cursor-pointer"
+              className="text-xs font-semibold text-[#0077C8] hover:underline text-left sm:text-right cursor-pointer"
             >
               Data Privacy Act (RA 10173) Notice →
             </button>
@@ -837,7 +935,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                    className="w-full min-h-[38px] flex items-center justify-between gap-4 text-left font-bold text-slate-900 text-xs sm:text-sm hover:text-[#0077C8] transition-colors cursor-pointer"
+                    className="w-full min-h-[38px] flex items-center justify-between gap-4 text-left font-semibold text-[#0B1528] text-xs sm:text-sm hover:text-[#0077C8] transition-colors cursor-pointer"
                   >
                     <span>{faq.question}</span>
                     {isOpen ? (
@@ -877,7 +975,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                                   e.preventDefault();
                                   navigate(BUSINESS_CONFIG.legalRoutes.privacy);
                                 }}
-                                className="inline-flex items-center min-h-[24px] text-xs font-bold text-[#0077C8] underline hover:text-[#005a99]"
+                                className="inline-flex items-center min-h-[24px] text-xs font-semibold text-[#0077C8] underline hover:text-[#005a99]"
                               >
                                 Read Privacy Policy
                               </a>
@@ -887,7 +985,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                                   e.preventDefault();
                                   navigate(BUSINESS_CONFIG.legalRoutes.refunds);
                                 }}
-                                className="inline-flex items-center min-h-[24px] text-xs font-bold text-[#0077C8] underline hover:text-[#005a99]"
+                                className="inline-flex items-center min-h-[24px] text-xs font-semibold text-[#0077C8] underline hover:text-[#005a99]"
                               >
                                 Read Refund &amp; Cancellation Policy
                               </a>
@@ -907,18 +1005,21 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
       {/* Expandable Billing Disclosures & Footnotes */}
       <footer
         aria-labelledby="pricing-footnotes-heading"
-        className="pt-4 border-t border-slate-200 space-y-4"
+        className="pt-5 border-t border-slate-200/80 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <h3
               id="pricing-footnotes-heading"
-              className="text-xs font-extrabold uppercase tracking-wider text-slate-700"
+              className="font-semibold uppercase tracking-[0.12em] text-[#0B1528]"
             >
-              Notes and billing disclosures ({PRICING_FOOTNOTES.length})
+              Notes &amp; billing disclosures ({PRICING_FOOTNOTES.length})
             </h3>
-            <span className="text-xs text-slate-500">
-              Pricing last reviewed: {PRICING_LAST_REVIEWED}
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span className="text-slate-500">
+              Last reviewed {PRICING_LAST_REVIEWED}
             </span>
           </div>
 
@@ -926,7 +1027,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
             <button
               type="button"
               onClick={() => navigate(BUSINESS_CONFIG.legalRoutes.privacy)}
-              className="text-xs font-semibold text-slate-600 hover:text-[#0077C8] hover:underline cursor-pointer"
+              className="text-xs font-medium text-slate-600 hover:text-[#0077C8] hover:underline cursor-pointer"
             >
               RA 10173 Privacy Notice
             </button>
@@ -934,7 +1035,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
               type="button"
               aria-expanded={disclosuresOpen}
               onClick={() => setDisclosuresOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0077C8] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0077C8] hover:underline cursor-pointer"
             >
               <span>{disclosuresOpen ? 'Hide disclosures' : 'Read billing disclosures'}</span>
               {disclosuresOpen ? (
@@ -946,55 +1047,63 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
           </div>
         </div>
 
-        {disclosuresOpen && (
-          <ol className="space-y-2.5 text-[13px] leading-[1.5] text-slate-600 list-decimal pl-5 pt-2">
-            {PRICING_FOOTNOTES.map((note) => {
-              const isHighlighted = highlightedFootnote === note.number;
-              return (
-                <li
-                  key={note.id}
-                  id={note.id}
-                  tabIndex={-1}
-                  className={`rounded-lg px-2 py-1 -mx-2 transition-colors focus:outline-none ${
-                    isHighlighted
-                      ? 'bg-blue-50 ring-2 ring-[#0077C8]/40 text-slate-950'
-                      : ''
-                  }`}
-                >
-                  <span>{note.text}</span>
-                  {note.refundLink && (
-                    <>
-                      {' '}
-                      <a
-                        href={BUSINESS_CONFIG.legalRoutes.refunds}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate(BUSINESS_CONFIG.legalRoutes.refunds);
-                        }}
-                        className="font-semibold text-[#0077C8] underline hover:text-[#005a99]"
-                      >
-                        Refund &amp; Cancellation Policy
-                      </a>
-                      .
-                    </>
-                  )}{' '}
-                  <a
-                    href={`#${footnoteOriginMap[note.number] || 'pricing-cards'}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleBackToPlan(note.number);
-                    }}
-                    aria-label={`Back to plan from footnote ${note.number}`}
-                    className="inline-flex items-center gap-1 min-h-[24px] px-1.5 ml-1 font-semibold text-[#0077C8] hover:text-[#005a99] underline rounded"
+        <AnimatePresence initial={false}>
+          {disclosuresOpen && (
+            <motion.ol
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden space-y-2.5 text-[13px] leading-[1.55] text-slate-600 list-decimal pl-5 pt-2"
+            >
+              {PRICING_FOOTNOTES.map((note) => {
+                const isHighlighted = highlightedFootnote === note.number;
+                return (
+                  <li
+                    key={note.id}
+                    id={note.id}
+                    tabIndex={-1}
+                    className={`rounded-lg px-2 py-1 -mx-2 transition-colors focus:outline-none ${
+                      isHighlighted
+                        ? 'bg-blue-50 ring-2 ring-[#0077C8]/40 text-[#0B1528]'
+                        : ''
+                    }`}
                   >
-                    <CornerUpLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>Back to plan</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+                    <span>{note.text}</span>
+                    {note.refundLink && (
+                      <>
+                        {' '}
+                        <a
+                          href={BUSINESS_CONFIG.legalRoutes.refunds}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            navigate(BUSINESS_CONFIG.legalRoutes.refunds);
+                          }}
+                          className="font-semibold text-[#0077C8] underline hover:text-[#005a99]"
+                        >
+                          Refund &amp; Cancellation Policy
+                        </a>
+                        .
+                      </>
+                    )}{' '}
+                    <a
+                      href={`#${footnoteOriginMap[note.number] || 'pricing-cards'}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleBackToPlan(note.number);
+                      }}
+                      aria-label={`Back to plan from footnote ${note.number}`}
+                      className="inline-flex items-center gap-1 min-h-[24px] px-1.5 ml-1 font-semibold text-[#0077C8] hover:text-[#005a99] underline rounded"
+                    >
+                      <CornerUpLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>Back to plan</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </motion.ol>
+          )}
+        </AnimatePresence>
       </footer>
     </div>
   );
