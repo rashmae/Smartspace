@@ -13,12 +13,12 @@ import { FacilityDetailModal } from '../components/FacilityDetailModal';
 import { ExecutiveDeckModal } from '../components/ExecutiveDeckModal';
 import { DemoRequestModal } from '../components/DemoRequestModal';
 import { SaaSPricingMatrix } from '../components/SaaSPricingMatrix';
+import { CampusPrecisionShowcase } from '../components/landing/CampusPrecisionShowcase';
 import { Facility } from '../types';
 import { BUSINESS_CONFIG } from '../config/business';
 import { FACILITY_IMAGES } from '../data/facilityImages';
 import { useConsent } from '../context/ConsentContext';
 import {
-  AnimatePresence,
   motion,
   MotionConfig,
   useScroll,
@@ -40,15 +40,10 @@ import {
   FloatingPanelTrigger,
 } from '../components/ui/floating-panel';
 import {
-  Building2,
-  CalendarCheck,
   ShieldCheck,
-  Layers,
   ArrowRight,
   ChevronRight,
   CheckCircle2,
-  BarChart3,
-  FileCheck2,
   QrCode,
   Search,
   Lock,
@@ -349,6 +344,13 @@ export const PublicMarketingPortal: React.FC = () => {
       q: 'How can a university or college onboard with SmartSpace?',
       a: 'Higher education institutions can request a guided pilot walkthrough or submit an institutional registration inquiry. Our team configures an evaluation workspace tailored to your approval workflow.',
     },
+    {
+      id: 'q6',
+      topic: 'Pilot & Privacy',
+      icon: 'sliders' as const,
+      q: 'Are campuses charged during the pilot, and how is institutional data handled?',
+      a: 'No online payments are collected yet—every institution starts on a free 60-day pilot, with planned PHP tiers and RA 10173 Data Privacy Act alignment documented for institutional review.',
+    },
   ];
 
   const faqSectionData: FaqSectionData = {
@@ -374,7 +376,7 @@ export const PublicMarketingPortal: React.FC = () => {
         id: 'faq-row-2',
         speed: '50s',
         direction: 'right',
-        faqItems: [faqs[4], faqs[2], faqs[0], faqs[3]].map((item, idx) => ({
+        faqItems: [faqs[4], faqs[5], faqs[1], faqs[2]].map((item, idx) => ({
           id: `r2-${item.id}-${idx}`,
           question: item.q,
           answer: item.a,
@@ -767,68 +769,23 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         {/* 4. PILOT STAGE STATUS & FEEDBACK CALLOUT (#proof)             */}
         {/* ------------------------------------------------------------- */}
-        <section id="proof" className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+        <section id="proof" className="py-20 lg:py-28 bg-slate-50 border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             {/* One clear headline + one short supporting sentence */}
             <div className="text-center max-w-3xl mx-auto space-y-4">
               <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
                 {BUSINESS_CONFIG.stage}
               </p>
               <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Built for Campus Facility Workflows
+                Open for Cebu City Campus Pilots
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                {BUSINESS_CONFIG.stageNote} Built by students to help higher-education teams in Cebu City replace paper slips with structured digital booking workflows.
+                {BUSINESS_CONFIG.stageNote} Higher-education teams in Cebu City can evaluate the prototype and share direct workflow feedback.
               </p>
             </div>
 
-            {/* Unified Honest Stage & Architecture Strip */}
-            <div className="space-y-8">
-              <div className="rounded-3xl bg-[#0B1528] text-white p-8 sm:p-12 border border-slate-800 shadow-xl">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-                  {[
-                    {
-                      stat: 'Conflict Check',
-                      color: 'text-[#8CC63F]',
-                      label: 'Slot Overlap Detection',
-                      sub: 'Designed to reduce double bookings by checking requested hours against existing reservations.',
-                    },
-                    {
-                      stat: 'Approvals',
-                      color: 'text-[#0077C8]',
-                      label: 'Structured Clearance Queue',
-                      sub: 'Replaces manual paper routing with tracked review statuses and recorded decision notes.',
-                    },
-                    {
-                      stat: 'QR Gate Pass',
-                      color: 'text-[#FDB813]',
-                      label: 'Digital Entry Reference',
-                      sub: 'Generates a scannable digital booking pass after administrator approval.',
-                    },
-                    {
-                      stat: 'Pilot Stage',
-                      color: 'text-white',
-                      label: 'Cebu City Focus',
-                      sub: 'Currently in pilot prototype testing for colleges and universities in Cebu City.',
-                    },
-                  ].map((item) => (
-                    <div key={item.label} className="space-y-2">
-                      <strong className={`text-2xl sm:text-3xl font-black ${item.color} block tracking-tight`}>
-                        {item.stat}
-                      </strong>
-                      <span className="text-xs sm:text-sm text-white font-bold block">
-                        {item.label}
-                      </span>
-                      <p className="text-[11px] text-slate-300 leading-relaxed">
-                        {item.sub}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Honest Pilot Invitation + Student-Built Transparency Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Honest Pilot Invitation + Student-Built Transparency Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs flex flex-col justify-between space-y-5">
                   <div className="space-y-2">
                     <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#0077C8]">
@@ -945,7 +902,6 @@ export const PublicMarketingPortal: React.FC = () => {
                   </div>
                 </div>
               </div>
-            </div>
           </div>
         </section>
 
@@ -959,16 +915,16 @@ export const PublicMarketingPortal: React.FC = () => {
                 Core Platform Capabilities
               </p>
               <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Engineered for Campuses. <br />
-                <span className="text-[#0077C8]">Built for Operating Precision.</span>
+                Three Core Tools. <br />
+                <span className="text-[#0077C8]">Zero Paper Slips.</span>
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                Replace fragmented paper request slips with an automated, role-governed facility reservation ecosystem.
+                Replace fragmented request forms with searchable 12-hour schedules, overlap detection, and digital QR gate permits.
               </p>
             </div>
 
-            {/* One Visual: 3 Key Feature Pillars + Capability Index Strip */}
-            <div className="space-y-6">
+            {/* One Visual: 3 Key Feature Pillars */}
+            <div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {[
                   {
@@ -1027,30 +983,6 @@ export const PublicMarketingPortal: React.FC = () => {
                     </ul>
                   </div>
                 ))}
-              </div>
-
-              {/* Compact Secondary Capability Strip */}
-              <div className="bg-slate-50 rounded-2xl border border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-slate-700">
-                <span className="flex items-center gap-2">
-                  <CalendarCheck className="w-4 h-4 text-[#0077C8]" />
-                  Real-Time Availability
-                </span>
-                <span className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#0077C8]" />
-                  Facility Inventory Governance
-                </span>
-                <span className="flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4 text-[#FDB813]" />
-                  Endorsement Document Vault
-                </span>
-                <span className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-[#8CC63F]" />
-                  Multi-University Network
-                </span>
-                <span className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-[#0B1528]" />
-                  Utilization Analytics
-                </span>
               </div>
             </div>
           </div>
@@ -1125,10 +1057,10 @@ export const PublicMarketingPortal: React.FC = () => {
                 Institutional Framework
               </p>
               <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Built for Public &amp; Private Higher Education
+                Tailored for Public &amp; Private Campuses
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                SmartSpace is designed to support both Public and Private higher education institutions with configurable governance models, approval routing, and digital gate passes.
+                SmartSpace supports both state-chartered and private higher-education offices with configurable clearance paths and digital gate verification.
               </p>
             </div>
 
@@ -1147,7 +1079,7 @@ export const PublicMarketingPortal: React.FC = () => {
                       State Universities &amp; Colleges
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                      Designed for chartered state universities, regional campuses, and local government colleges seeking structured facility inventory coordination and digital approval logs.
+                      Structured around chartered state universities, regional campuses, and local government colleges needing unified inventory coordination and clear audit logs.
                     </p>
                   </div>
 
@@ -1224,7 +1156,7 @@ export const PublicMarketingPortal: React.FC = () => {
                       Private Universities &amp; Colleges
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                      Built for private university systems, sectarian colleges, and autonomous academic institutions requiring granular role-based approvals, QR gate clearance, and operational analytics.
+                      Adapted for private university systems, autonomous colleges, and laboratory custodians requiring multi-office clearances and usage summaries.
                     </p>
                   </div>
 
@@ -1297,207 +1229,23 @@ export const PublicMarketingPortal: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <div className="text-center max-w-3xl mx-auto space-y-4">
               <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                Security &amp; Live Experience
+                Interactive Product Walkthrough
               </p>
               <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Designed for Campus Operating Precision
+                Try the Live Campus Workbench
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                Inspect the institutional sandboxing, conflict locks, and daily software workflows used by university administrators and student leaders.
+                Click through the tabs below to inspect institutional role isolation, conflict locks, approval gates, and hourly space demand.
               </p>
             </div>
 
-            {/* Tab Selector + Showcase Frame as One Unified Visual */}
-            <div className="space-y-6">
-              <div className="flex justify-center">
-                <div className="inline-flex p-1.5 bg-slate-100 rounded-2xl border border-slate-200 max-w-full overflow-x-auto gap-1">
-                  {[
-                    { id: 'directory' as const, label: '1. Venue Directory Search' },
-                    { id: 'calendar' as const, label: '2. 12-Hour Availability Grid' },
-                    { id: 'approval' as const, label: '3. Administrative Approvals' },
-                    { id: 'reports' as const, label: '4. Space Utilization Analytics' },
-                  ].map((tab) => {
-                    const isActive = activeShowcaseTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setActiveShowcaseTab(tab.id)}
-                        className={`relative px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          isActive ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId="landing-showcase-tab-bg"
-                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            className="absolute inset-0 bg-white rounded-xl shadow-sm"
-                          />
-                        )}
-                        <span className="relative z-10">{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Showcase Screen Frame */}
-              <div className="bg-[#0B1528] rounded-3xl p-4 sm:p-8 text-white shadow-2xl border border-slate-800 overflow-hidden">
-                <AnimatePresence mode="wait">
-                {activeShowcaseTab === 'directory' && (
-                  <motion.div
-                    key="showcase-directory"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-4"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
-                      <span className="font-mono text-slate-400">/user/dashboard/facilities</span>
-                      <span className="text-[#8CC63F] font-bold">Illustrative Workspace Preview</span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
-                        <span className="text-[10px] text-[#FDB813] font-bold uppercase">Auditorium (Sample)</span>
-                        <h3 className="font-bold text-sm text-white">Sample Cultural Auditorium</h3>
-                        <p className="text-xs text-slate-400">450 seats · Stage PA &amp; Acoustic Rig</p>
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-[#8CC63F]">
-                          Next Slot: 2:00 PM – 5:00 PM
-                        </span>
-                      </div>
-                      <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
-                        <span className="text-[10px] text-[#FDB813] font-bold uppercase">Gymnasium (Sample)</span>
-                        <h3 className="font-bold text-sm text-white">Sample Sports Arena</h3>
-                        <p className="text-xs text-slate-400">800 seats · Hardwood Multi-Court</p>
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-[#8CC63F]">
-                          Sample Slot: 3:30 PM – 7:00 PM
-                        </span>
-                      </div>
-                      <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
-                        <span className="text-[10px] text-[#0077C8] font-bold uppercase">Computer Lab (Sample)</span>
-                        <h3 className="font-bold text-sm text-white">Sample Computer Laboratory</h3>
-                        <p className="text-xs text-slate-400">30 Workstations · Gigabit Fiber</p>
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-[#8CC63F]">
-                          Sample Slot: 1:00 PM – 4:00 PM
-                        </span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {activeShowcaseTab === 'calendar' && (
-                  <motion.div
-                    key="showcase-calendar"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-4"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
-                      <span className="font-mono text-slate-400">/schedule/conflict-engine</span>
-                      <span className="text-[#FDB813] font-bold">12-Hour Continuous Lock Active</span>
-                    </div>
-                    <div className="p-4 bg-slate-900 rounded-2xl border border-slate-800 space-y-3">
-                      <h3 className="font-bold text-sm">Campus Cultural Auditorium — Schedule Timeline</h3>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">
-                        <div className="p-2.5 rounded-lg bg-emerald-950/80 border border-emerald-800 text-[#8CC63F]">
-                          <span className="block text-[10px] text-slate-400">8:00 AM</span>
-                          <strong className="text-[11px]">AVAILABLE</strong>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-emerald-950/80 border border-emerald-800 text-[#8CC63F]">
-                          <span className="block text-[10px] text-slate-400">10:00 AM</span>
-                          <strong className="text-[11px]">AVAILABLE</strong>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-red-950/80 border border-red-800 text-[#EE2726]">
-                          <span className="block text-[10px] text-slate-400">12:00 PM</span>
-                          <strong className="text-[11px]">CONFLICT / LOCKED</strong>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-emerald-950/80 border border-emerald-800 text-[#8CC63F]">
-                          <span className="block text-[10px] text-slate-400">2:00 PM</span>
-                          <strong className="text-[11px]">AVAILABLE</strong>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-emerald-950/80 border border-emerald-800 text-[#8CC63F]">
-                          <span className="block text-[10px] text-slate-400">4:00 PM</span>
-                          <strong className="text-[11px]">AVAILABLE</strong>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
-                          <span className="block text-[10px] text-slate-500">6:00 PM</span>
-                          <strong className="text-[11px]">MAINTENANCE</strong>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {activeShowcaseTab === 'approval' && (
-                  <motion.div
-                    key="showcase-approval"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-4"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
-                      <span className="font-mono text-slate-400">/university/dashboard/requests</span>
-                      <span className="text-[#0077C8] font-bold">Physical Plant Approval Queue</span>
-                    </div>
-                    <div className="p-4 bg-slate-900 rounded-2xl border border-slate-800 space-y-3">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <h3 className="font-bold text-sm text-white">General Assembly &amp; Academic Symposium</h3>
-                          <p className="text-xs text-slate-400">Requester: Supreme Student Government · 120 Expected</p>
-                        </div>
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-[#8CC63F] border border-emerald-500/40 shrink-0">
-                          APPROVED
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-2 border-t border-slate-800">
-                        <span>Adviser Signature: <strong className="text-white">Verified ✓</strong></span>
-                        <span>Dean Clearance: <strong className="text-white">Attached ✓</strong></span>
-                        <span>QR Gate Pass: <strong className="text-[#8CC63F]">Generated ✓</strong></span>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {activeShowcaseTab === 'reports' && (
-                  <motion.div
-                    key="showcase-reports"
-                    initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.99 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10, scale: 0.99 }}
-                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-4"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3 text-xs">
-                      <span className="font-mono text-slate-400">/university/dashboard/reports</span>
-                      <span className="text-[#8CC63F] font-bold">Sample Utilization View (Illustrative)</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="p-4 bg-slate-900 rounded-2xl border border-slate-800">
-                        <span className="text-slate-400 text-xs block">Sample Lead Time Metric</span>
-                        <strong className="text-2xl font-black text-white">Sample View</strong>
-                        <p className="text-[10px] text-[#8CC63F] font-semibold pt-1">Tracks submission vs event date</p>
-                      </div>
-                      <div className="p-4 bg-slate-900 rounded-2xl border border-slate-800">
-                        <span className="text-slate-400 text-xs block">Peak Utilization Window</span>
-                        <strong className="text-2xl font-black text-white">1:00 PM – 4:00 PM</strong>
-                        <p className="text-[10px] text-[#0077C8] font-semibold pt-1">Illustrative demand breakdown</p>
-                      </div>
-                      <div className="p-4 bg-slate-900 rounded-2xl border border-slate-800">
-                        <span className="text-slate-400 text-xs block">Workflow Goal</span>
-                        <strong className="text-2xl font-black text-[#8CC63F]">Digital Records</strong>
-                        <p className="text-[10px] text-[#8CC63F] font-semibold pt-1">Designed to replace manual logbooks</p>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-                </AnimatePresence>
-              </div>
-            </div>
+            {/* Interactive Split-Pane Campus Operating Workbench */}
+            <CampusPrecisionShowcase
+              activeTab={activeShowcaseTab}
+              onTabChange={setActiveShowcaseTab}
+              onRequestDemo={() => navigate('/request-demo')}
+              shouldReduceMotion={Boolean(shouldReduceMotion)}
+            />
           </div>
         </section>
 
@@ -1509,7 +1257,7 @@ export const PublicMarketingPortal: React.FC = () => {
           className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SaaSPricingMatrix showFaq={true} />
+            <SaaSPricingMatrix showFaq={false} />
           </div>
         </section>
 
@@ -1529,15 +1277,15 @@ export const PublicMarketingPortal: React.FC = () => {
         <section className="py-24 lg:py-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="bg-[#0B1528] rounded-[2rem] p-10 sm:p-16 text-white space-y-6 shadow-2xl border border-slate-800">
             <p className="text-xs font-extrabold uppercase tracking-widest text-[#FDB813]">
-              Modernize Campus Facility Operations
+              60-Day Cebu City Pilot Program
             </p>
 
             <h2 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl mx-auto leading-tight">
-              Ready to upgrade your university space management?
+              Bring Paperless Scheduling to Your Campus
             </h2>
 
             <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto font-normal">
-              Schedule an institutional demonstration or explore our live multi-campus facility directory today.
+              Schedule a guided institutional walkthrough with no fees or contracts required during the pilot window.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3.5 pt-4">
@@ -1549,18 +1297,8 @@ export const PublicMarketingPortal: React.FC = () => {
                 }}
                 className="px-7 py-3.5 rounded-2xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-extrabold text-xs sm:text-sm shadow-xl transition-all flex items-center gap-2 cursor-pointer active:scale-98"
               >
-                <span>Request Demo</span>
+                <span>Start Free 60-Day Pilot</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </a>
-              <a
-                href="/#facilities-catalog"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToSection('facilities-catalog');
-                }}
-                className="inline-flex items-center px-7 py-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-98"
-              >
-                Explore facilities
               </a>
             </div>
           </div>
