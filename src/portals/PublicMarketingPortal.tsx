@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import SmartSpaceLogo, { SmartSpaceMark } from '../components/SmartSpaceLogo';
 import PushpinTearFooter from '../components/ui/pushpin-tear-footer';
 import FaqSection, { FaqSectionData } from '../components/ui/faq-scroller';
+import TimelineBlock01 from '../components/ui/timeline-01';
 import { CustomCursor } from '../components/landing/CustomCursor';
 import { LandingNav } from '../components/landing/LandingNav';
 import { HeroCinema } from '../components/landing/HeroCinema';
@@ -1056,90 +1057,61 @@ export const PublicMarketingPortal: React.FC = () => {
         </section>
 
         {/* ------------------------------------------------------------- */}
-        {/* 6. HOW IT WORKS: THE 5-STEP CONNECTED WORKFLOW (#how-it-works) */}
+        {/* 6. HOW IT WORKS: ARCHITECTURAL CONNECTED TIMELINE (#how-it-works) */}
         {/* ------------------------------------------------------------- */}
-        <section id="how-it-works" className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-            <div className="text-center max-w-3xl mx-auto space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                Frictionless Process
-              </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                How SmartSpace Works
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                A continuous digital workflow that replaces paper reservation forms, prevents double bookings, and speeds up administrative approvals.
-              </p>
-            </div>
-
-            {/* 5-Step Connected Timeline Visual */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative">
-              {[
-                {
-                  step: '01',
-                  title: 'Discover a Facility',
-                  desc: 'Search multi-campus venues and filter by capacity, equipment, and room specs.',
-                  badge: 'Step 1: Explore',
-                  color: 'text-[#0077C8] bg-blue-50 border-blue-200',
-                },
-                {
-                  step: '02',
-                  title: 'Check Live Availability',
-                  desc: 'Verify 12-hour real-time availability slots with automated conflict detection.',
-                  badge: 'Step 2: Verify',
-                  color: 'text-amber-700 bg-amber-50 border-amber-200',
-                },
-                {
-                  step: '03',
-                  title: 'Submit Reservation',
-                  desc: 'Fill out event details, participant count, and attach adviser endorsement documents.',
-                  badge: 'Step 3: Submit',
-                  color: 'text-[#EE2726] bg-red-50 border-red-200',
-                },
-                {
-                  step: '04',
-                  title: 'Administrator Review',
-                  desc: 'Assigned university plant handlers evaluate requests and enforce campus policies.',
-                  badge: 'Step 4: Review',
-                  color: 'text-[#0B1528] bg-slate-100 border-slate-300',
-                },
-                {
-                  step: '05',
-                  title: 'Receive QR Permit',
-                  desc: 'Receive digital confirmation and a scannable QR gate pass for campus security verification.',
-                  badge: 'Step 5: Access',
-                  color: 'text-emerald-700 bg-lime-50 border-lime-200',
-                },
-              ].map((item) => (
-                <div
-                  key={item.step}
-                  className="bg-white rounded-3xl p-6 border border-slate-200 hover:border-[#0077C8] shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between group space-y-4"
-                >
-                  <div className="space-y-3">
-                    <div className={`w-12 h-12 rounded-2xl ${item.color} flex items-center justify-center font-black text-xl border`}>
-                      {item.step}
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                        {item.badge}
-                      </span>
-                      <h3 className="text-lg font-black text-slate-900 group-hover:text-[#0077C8] transition-colors leading-tight">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed pt-1 font-normal">
-                        {item.desc}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#8CC63F]" />
-                    <span>Verified Step</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <TimelineBlock01
+          id="how-it-works"
+          eyebrow="Frictionless Process"
+          title="How SmartSpace Works"
+          subtitle="A continuous digital workflow that replaces paper reservation forms, prevents double bookings, and speeds up administrative approvals."
+          items={[
+            {
+              step: '01',
+              date: 'Explore',
+              title: 'Discover a Facility',
+              description:
+                'Search multi-campus venues and filter by capacity, equipment, and room specs.',
+              image: FACILITY_IMAGES.auditorium,
+              imageAlt: 'University cultural auditorium venue available for reservation in SmartSpace',
+            },
+            {
+              step: '02',
+              date: 'Verify',
+              title: 'Check Live Availability',
+              description:
+                'Verify 12-hour real-time availability slots with automated conflict detection.',
+              image: FACILITY_IMAGES.lectureHall,
+              imageAlt: 'Smart lecture amphitheater checked for open 12-hour reservation windows',
+            },
+            {
+              step: '03',
+              date: 'Submit',
+              title: 'Submit Reservation',
+              description:
+                'Fill out event details, participant count, and attach adviser endorsement documents.',
+              image: FACILITY_IMAGES.computingLab,
+              imageAlt: 'Computing innovation laboratory reserved by student organizations',
+            },
+            {
+              step: '04',
+              date: 'Review',
+              title: 'Administrator Review',
+              description:
+                'Assigned university plant handlers evaluate requests and enforce campus policies.',
+              image: FACILITY_IMAGES.boardroom,
+              imageAlt: 'University executive boardroom where campus plant handlers review requests',
+            },
+            {
+              step: '05',
+              date: 'Access',
+              title: 'Receive QR Permit',
+              description:
+                'Receive digital confirmation and a scannable QR gate pass for campus security verification.',
+              image: FACILITY_IMAGES.multipurposeHall,
+              imageAlt: 'Multipurpose university hall ready for event check-in with QR gate pass',
+            },
+          ]}
+        />
 
 
 
