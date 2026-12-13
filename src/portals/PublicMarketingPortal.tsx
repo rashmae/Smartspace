@@ -438,7 +438,7 @@ export const PublicMarketingPortal: React.FC = () => {
                 Preview Campus Facilities
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                Browse illustrative sample facility previews below. Live campus venue catalogs and 12-hour reservation calendars are available after signing into your campus account.
+                In SmartSpace, a facility is any shared, bookable campus space—such as a lecture room, computer lab, auditorium, conference room, gymnasium, or open court—with defined seating capacity, equipment, operating hours, and booking rules.
               </p>
             </div>
 
@@ -769,221 +769,188 @@ export const PublicMarketingPortal: React.FC = () => {
         {/* ------------------------------------------------------------- */}
         {/* 4. PILOT STAGE STATUS & FEEDBACK CALLOUT (#proof)             */}
         {/* ------------------------------------------------------------- */}
-        <section id="proof" className="py-20 lg:py-28 bg-slate-50 border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            {/* One clear headline + one short supporting sentence */}
-            <div className="text-center max-w-3xl mx-auto space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                {BUSINESS_CONFIG.stage}
-              </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Open for Cebu City Campus Pilots
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                {BUSINESS_CONFIG.stageNote} Higher-education teams in Cebu City can evaluate the prototype and share direct workflow feedback.
-              </p>
-            </div>
-
-            {/* Honest Pilot Invitation + Student-Built Transparency Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs flex flex-col justify-between space-y-5">
-                  <div className="space-y-2">
-                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#0077C8]">
-                      Early Pilot Evaluation
-                    </span>
-                    <h3 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                      Join the pilot and share campus feedback
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      {BUSINESS_CONFIG.stageNote} We welcome university physical plant officers, student organizations, and faculty coordinators in Cebu City to test the platform and share workflow feedback.
-                    </p>
-                  </div>
-                  <div className="pt-2 space-y-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <a
-                        href="/request-demo"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate('/request-demo');
-                        }}
-                        className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-bold shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
-                      >
-                        <span>Join Pilot / Share Feedback</span>
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                      </a>
-
-                      <FloatingPanelRoot align="left" direction="top">
-                        <FloatingPanelTrigger
-                          title="Quick Campus Note"
-                          className="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-bold transition-colors inline-flex items-center gap-2 border border-slate-200"
-                        >
-                          <span>Quick Campus Note</span>
-                        </FloatingPanelTrigger>
-                        <FloatingPanelContent className="w-80 sm:w-96">
-                          <FloatingPanelHeader>
-                            Draft a Quick Campus Feedback Note
-                          </FloatingPanelHeader>
-                          <FloatingPanelForm
-                            onSubmit={(note) => {
-                              if (note.trim()) {
-                                setQuickPilotNote(note.trim());
-                              }
-                            }}
-                          >
-                            <FloatingPanelBody>
-                              <FloatingPanelLabel htmlFor="pilot-quick-note-input">
-                                Campus Workflow Note or Question
-                              </FloatingPanelLabel>
-                              <FloatingPanelTextarea
-                                id="pilot-quick-note-input"
-                                required
-                                placeholder="Share a quick question or venue scheduling challenge from your campus..."
-                                className="min-h-[100px]"
-                              />
-                            </FloatingPanelBody>
-                            <FloatingPanelFooter>
-                              <FloatingPanelCloseButton label="Cancel" />
-                              <FloatingPanelSubmitButton>
-                                Prepare Note
-                              </FloatingPanelSubmitButton>
-                            </FloatingPanelFooter>
-                          </FloatingPanelForm>
-                        </FloatingPanelContent>
-                      </FloatingPanelRoot>
-                    </div>
-
-                    {quickPilotNote && (
-                      <div
-                        role="status"
-                        className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-slate-800 space-y-1.5"
-                      >
-                        <p className="font-semibold text-slate-900">
-                          Note prepared for SmartSpace pilot support:
-                        </p>
-                        <p className="text-slate-700 italic line-clamp-2">
-                          “{quickPilotNote}”
-                        </p>
-                        <div className="flex flex-wrap items-center gap-3 pt-1">
-                          <a
-                            href={`${BUSINESS_CONFIG.supportMailto}?subject=${encodeURIComponent(
-                              'SmartSpace Pilot Feedback Note'
-                            )}&body=${encodeURIComponent(quickPilotNote)}`}
-                            className="font-bold text-[#0077C8] underline hover:text-[#005a99]"
-                          >
-                            {BUSINESS_CONFIG.supportEmailLabel}
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => setQuickPilotNote(null)}
-                            className="text-slate-500 hover:text-slate-800 font-semibold cursor-pointer"
-                          >
-                            Dismiss
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs flex flex-col justify-between space-y-5">
-                  <div className="space-y-2">
-                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-600">
-                      Transparency Notice
-                    </span>
-                    <h3 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                      Pilot-stage prototype built by students
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      SmartSpace is an early-stage software prototype developed in Cebu City. It is not yet commercially deployed across external universities, and no academic institution endorses or sponsors this service.
-                    </p>
-                  </div>
-                  <div className="pt-3 border-t border-slate-100 text-xs text-slate-600 font-medium">
-                    Service area: {BUSINESS_CONFIG.serviceArea}
-                  </div>
-                </div>
+        <section id="proof" className="py-16 lg:py-22 bg-[#FAF9F6] border-b border-slate-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="bg-white rounded-[24px] border border-slate-200/90 p-7 sm:p-10 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0077C8]">
+                  {BUSINESS_CONFIG.stage} · {BUSINESS_CONFIG.serviceArea}
+                </p>
+                <h2 className="text-2xl sm:text-4xl font-bold text-[#0B1528] tracking-[-0.03em] leading-tight">
+                  Open for Cebu City Campus Pilots
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed max-w-2xl">
+                  Built by students in Cebu City as an independent software prototype. Higher-education teams, physical plant officers, and student organizations can test the full workflow free for 60 days and share direct feedback.
+                </p>
               </div>
+
+              <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col xl:flex-row lg:items-end xl:items-center justify-end gap-3">
+                <a
+                  href="/request-demo"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate('/request-demo');
+                  }}
+                  className="px-6 py-3 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white text-xs font-semibold shadow-xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <span>Join Free Pilot</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </a>
+
+                <FloatingPanelRoot align="right" direction="top">
+                  <FloatingPanelTrigger
+                    title="Quick Campus Note"
+                    className="px-5 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-[#0B1528] text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 border border-slate-200 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Share Feedback Note</span>
+                  </FloatingPanelTrigger>
+                  <FloatingPanelContent className="w-80 sm:w-96">
+                    <FloatingPanelHeader>
+                      Draft a Quick Campus Feedback Note
+                    </FloatingPanelHeader>
+                    <FloatingPanelForm
+                      onSubmit={(note) => {
+                        if (note.trim()) {
+                          setQuickPilotNote(note.trim());
+                        }
+                      }}
+                    >
+                      <FloatingPanelBody>
+                        <FloatingPanelLabel htmlFor="pilot-quick-note-input">
+                          Campus Workflow Note or Question
+                        </FloatingPanelLabel>
+                        <FloatingPanelTextarea
+                          id="pilot-quick-note-input"
+                          required
+                          placeholder="Share a quick question or venue scheduling challenge from your campus..."
+                          className="min-h-[100px]"
+                        />
+                      </FloatingPanelBody>
+                      <FloatingPanelFooter>
+                        <FloatingPanelCloseButton label="Cancel" />
+                        <FloatingPanelSubmitButton>
+                          Prepare Note
+                        </FloatingPanelSubmitButton>
+                      </FloatingPanelFooter>
+                    </FloatingPanelForm>
+                  </FloatingPanelContent>
+                </FloatingPanelRoot>
+              </div>
+
+              {quickPilotNote && (
+                <div
+                  role="status"
+                  className="lg:col-span-12 p-4 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[#0B1528]">
+                      Note prepared for SmartSpace pilot support:
+                    </p>
+                    <p className="text-slate-700 italic line-clamp-2">
+                      “{quickPilotNote}”
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 shrink-0">
+                    <a
+                      href={`${BUSINESS_CONFIG.supportMailto}?subject=${encodeURIComponent(
+                        'SmartSpace Pilot Feedback Note'
+                      )}&body=${encodeURIComponent(quickPilotNote)}`}
+                      className="font-bold text-[#0077C8] underline hover:text-[#005a99]"
+                    >
+                      {BUSINESS_CONFIG.supportEmailLabel}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setQuickPilotNote(null)}
+                      className="text-slate-500 hover:text-slate-900 font-semibold cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
         {/* ------------------------------------------------------------- */}
         {/* 5. THREE KEY FEATURES (#features)                             */}
         {/* ------------------------------------------------------------- */}
-        <section id="features" className="py-24 lg:py-32 bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-            <div className="text-center max-w-3xl mx-auto space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                Core Platform Capabilities
+        <section id="features" className="py-20 lg:py-28 bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div className="text-center max-w-2xl mx-auto space-y-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0077C8]">
+                Core Platform Tools
               </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Three Core Tools. <br />
-                <span className="text-[#0077C8]">Zero Paper Slips.</span>
+              <h2 className="text-3xl sm:text-5xl font-bold text-[#0B1528] tracking-[-0.03em] leading-tight">
+                Three Core Tools.{' '}
+                <span className="font-editorial italic font-normal text-[#0077C8]">
+                  Zero Paper Slips.
+                </span>
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                Replace fragmented request forms with searchable 12-hour schedules, overlap detection, and digital QR gate permits.
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Search open rooms, prevent overlapping schedules, and issue scannable QR permits in one workspace.
               </p>
             </div>
 
-            {/* One Visual: 3 Key Feature Pillars */}
-            <div>
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {[
-                  {
-                    icon: <Search className="w-6 h-6 text-[#0077C8]" />,
-                    iconBg: 'bg-blue-50 border-blue-200',
-                    kicker: 'Discovery & Live Matrix',
-                    title: 'Smart Discovery & 12-Hour Availability',
-                    desc: 'Search venues across participating universities by capacity, building wing, equipment, and air conditioning with continuous 12-hour conflict grids.',
-                    highlights: ['Cross-campus venue search', 'Live 12-hour slot matrix', 'Equipment & capacity tags'],
-                  },
-                  {
-                    icon: <ShieldCheck className="w-6 h-6 text-[#EE2726]" />,
-                    iconBg: 'bg-red-50 border-red-200',
-                    kicker: 'Conflict Detection',
-                    title: 'Automated Conflict Prevention',
-                    desc: 'SmartSpace’s reservation workflow checks requested time blocks against existing bookings to help reduce scheduling collisions across campus departments.',
-                    highlights: ['Time-block overlap checks', 'Maintenance buffer rules', 'Departmental policy guidelines'],
-                  },
-                  {
-                    icon: <QrCode className="w-6 h-6 text-[#8CC63F]" />,
-                    iconBg: 'bg-lime-50 border-lime-200',
-                    kicker: 'Governance & Gate Pass',
-                    title: 'Multi-Tier Approvals & QR Permits',
-                    desc: 'Route requests from student officers to advisers and facility administrators—issuing digital QR entry passes and structured utilization reports.',
-                    highlights: ['Digital endorsement records', 'Digital QR gate permits', 'Utilization export summaries'],
-                  },
-                ].map((feat) => (
-                  <div
-                    key={feat.title}
-                    className="bg-white rounded-3xl p-8 border border-slate-200 hover:border-[#0077C8] shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between space-y-6"
-                  >
-                    <div className="space-y-4">
-                      <div className={`w-12 h-12 rounded-2xl ${feat.iconBg} border flex items-center justify-center`}>
-                        {feat.icon}
-                      </div>
-                      <div className="space-y-2">
-                        <span className="text-[11px] font-black uppercase tracking-wider text-[#0077C8] block">
-                          {feat.kicker}
-                        </span>
-                        <h3 className="text-xl font-black text-slate-950 tracking-tight leading-snug">
-                          {feat.title}
-                        </h3>
-                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                          {feat.desc}
-                        </p>
-                      </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {[
+                {
+                  icon: <Search className="w-5 h-5 text-[#0077C8]" />,
+                  iconBg: 'bg-blue-50 border-blue-200/80',
+                  kicker: '01 · Discovery & Live Matrix',
+                  title: 'Live 12-Hour Availability',
+                  desc: 'Filter campus venues by capacity, building wing, and equipment with real-time hourly slot grids.',
+                  highlights: ['Campus venue directory', 'Hourly availability matrix', 'Equipment & capacity details'],
+                },
+                {
+                  icon: <ShieldCheck className="w-5 h-5 text-[#EE2726]" />,
+                  iconBg: 'bg-red-50 border-red-200/80',
+                  kicker: '02 · Conflict Prevention',
+                  title: 'Automated Overlap Checks',
+                  desc: 'Every submitted time block is checked against active bookings and maintenance buffers automatically.',
+                  highlights: ['Time-block overlap guard', 'Maintenance buffer windows', 'Advance notice enforcement'],
+                },
+                {
+                  icon: <QrCode className="w-5 h-5 text-[#3f7d0a]" />,
+                  iconBg: 'bg-lime-50 border-lime-200/80',
+                  kicker: '03 · Approvals & Gate Pass',
+                  title: 'Digital Routing & QR Permits',
+                  desc: 'Route endorsements to advisers and facility custodians, then issue verifiable QR gate passes on approval.',
+                  highlights: ['Endorsement tracking', 'Scannable QR gate permits', 'Exportable usage logs'],
+                },
+              ].map((feat) => (
+                <div
+                  key={feat.title}
+                  className="bg-white rounded-[24px] p-7 sm:p-8 border border-slate-200/90 hover:border-[#0077C8]/60 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-6"
+                >
+                  <div className="space-y-4">
+                    <div className={`w-11 h-11 rounded-xl ${feat.iconBg} border flex items-center justify-center`}>
+                      {feat.icon}
                     </div>
-
-                    <ul className="pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-700 font-medium">
-                      {feat.highlights.map((item) => (
-                        <li key={item} className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-[#8CC63F] shrink-0" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0077C8] block">
+                        {feat.kicker}
+                      </span>
+                      <h3 className="text-xl font-bold text-[#0B1528] tracking-tight leading-snug">
+                        {feat.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {feat.desc}
+                      </p>
+                    </div>
                   </div>
-                ))}
-              </div>
+
+                  <ul className="pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-700 font-medium">
+                    {feat.highlights.map((item) => (
+                      <li key={item} className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-[#0077C8] shrink-0" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -1048,173 +1015,115 @@ export const PublicMarketingPortal: React.FC = () => {
 
 
         {/* ------------------------------------------------------------- */}
-        {/* 8. PARTICIPATING HIGHER EDUCATION INSTITUTIONS (#universities) */}
+        {/* 8. EQUAL SUPPORT FOR PUBLIC & PRIVATE CAMPUSES (#universities) */}
         {/* ------------------------------------------------------------- */}
-        <section id="universities" className="py-24 lg:py-32 bg-slate-50 border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
-            <div className="text-center max-w-3xl mx-auto space-y-4">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#0077C8]">
-                Institutional Framework
+        <section id="universities" className="py-20 lg:py-28 bg-[#FAF9F6] border-b border-slate-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            {/* Unified Header */}
+            <div className="max-w-3xl mx-auto text-center space-y-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0077C8]">
+                Equal Institutional Support
               </p>
-              <h2 className="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Tailored for Public &amp; Private Campuses
+              <h2 className="text-[clamp(2rem,3.6vw,3rem)] font-bold text-[#0B1528] tracking-[-0.03em] leading-[1.08]">
+                One complete platform,{' '}
+                <span className="font-editorial italic font-normal text-[#0077C8]">
+                  built equally
+                </span>{' '}
+                for public &amp; private campuses.
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-                SmartSpace supports both state-chartered and private higher-education offices with configurable clearance paths and digital gate verification.
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Whether your school is a public state university (SUC/LUC) or a private college, you receive the exact same tools, features, and security—no features are held back.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* 1. PUBLIC HIGHER EDUCATION INSTITUTIONS */}
-              <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between space-y-6">
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-black uppercase tracking-wider text-[#0077C8]">
-                      Public Higher Education · SUCs &amp; LUCs
-                    </span>
-                  </div>
+            {/* Single Unified Section (Shared Capabilities + Equal Onboarding Footer) */}
+            <div className="bg-white rounded-[24px] border border-slate-200/90 p-6 sm:p-10 shadow-2xs space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 border-b border-slate-100">
+                <h3 className="text-base font-bold text-[#0B1528] tracking-tight">
+                  Every campus gets the exact same core tools
+                </h3>
+                <span className="text-xs font-medium text-slate-500">
+                  Public SUCs &amp; LUCs · Private Universities &amp; Colleges
+                </span>
+              </div>
 
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-black text-slate-950">
-                      State Universities &amp; Colleges
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                      Structured around chartered state universities, regional campuses, and local government colleges needing unified inventory coordination and clear audit logs.
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
+                {[
+                  {
+                    num: '01',
+                    title: 'All Your Rooms & Buildings',
+                    desc: 'List shared rooms across main and satellite campuses with capacity, equipment, and open hours.',
+                  },
+                  {
+                    num: '02',
+                    title: 'Your Own Approval Chain',
+                    desc: 'Choose who signs off on requests—advisers, student affairs, lab staff, deans, or facility heads.',
+                  },
+                  {
+                    num: '03',
+                    title: 'No Double Bookings',
+                    desc: 'Time slots are automatically checked against existing bookings before anyone approves.',
+                  },
+                  {
+                    num: '04',
+                    title: 'QR Gate Passes',
+                    desc: 'Every approved booking creates a digital QR code pass that campus guards or staff can verify.',
+                  },
+                  {
+                    num: '05',
+                    title: 'Booking History & Reports',
+                    desc: 'Keep a clear record of every request and export room usage summaries whenever needed.',
+                  },
+                  {
+                    num: '06',
+                    title: 'Custom Room Rules',
+                    desc: 'Set advance notice days, allowed event types, and safety guidelines for each facility.',
+                  },
+                ].map((cap) => (
+                  <div key={cap.num} className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-mono font-bold text-[#0077C8]">
+                        {cap.num}
+                      </span>
+                      <h4 className="text-sm font-bold text-[#0B1528]">
+                        {cap.title}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {cap.desc}
                     </p>
                   </div>
+                ))}
+              </div>
 
-                  <div className="space-y-2.5 pt-2">
-                    {[
-                      {
-                        title: 'Multi-Campus Physical Plant Governance',
-                        desc: 'Centralized directory linking main and satellite campuses under unified physical plant oversight.',
-                        iconColor: 'text-[#0077C8]',
-                      },
-                      {
-                        title: 'Student Council Booking Workflows',
-                        desc: 'Digital faculty adviser endorsements and student affairs clearance steps for campus organizations.',
-                        iconColor: 'text-[#8CC63F]',
-                      },
-                      {
-                        title: 'Audit Trail & Record Keeping',
-                        desc: 'Structured digital reservation logs designed to support institutional audit trails and internal reporting.',
-                        iconColor: 'text-[#FDB813]',
-                      },
-                      {
-                        title: 'Advance Notice Policy Rules',
-                        desc: 'Configurable advance booking windows so facility technicians, custodial staff, and security can prepare venues.',
-                        iconColor: 'text-[#0077C8]',
-                      },
-                    ].map((cap) => (
-                      <div key={cap.title} className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                        <CheckCircle2 className={`w-4 h-4 ${cap.iconColor} shrink-0 mt-0.5`} />
-                        <div>
-                          <strong className="text-xs font-bold text-slate-900 block">{cap.title}</strong>
-                          <span className="text-[11px] text-slate-600">{cap.desc}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              {/* Single Unified Action Strip */}
+              <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+                  <strong className="font-semibold text-[#0B1528]">Public and private schools use the same system:</strong>{' '}
+                  sign in or register your campus once, add your rooms, and assign your own staff approvers.
+                </p>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center gap-4 shrink-0 text-xs">
                   <a
                     href="/university/register"
                     onClick={(e) => {
                       e.preventDefault();
                       navigate('/university/register');
                     }}
-                    className="font-bold text-[#0077C8] hover:underline flex items-center gap-1 cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#0077C8] hover:bg-[#0060a3] text-white font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
-                    <span>Onboard Your Public Institution</span>
+                    <span>Onboard Your Institution</span>
                     <ChevronRight className="w-4 h-4" aria-hidden="true" />
                   </a>
                   <a
-                    href="/access"
+                    href="/university/login"
                     onClick={(e) => {
                       e.preventDefault();
-                      navigate('/access');
+                      navigate('/university/login');
                     }}
-                    className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    className="font-semibold text-[#0B1528] hover:text-[#0077C8] hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    Public SUC Sign In →
-                  </a>
-                </div>
-              </div>
-
-              {/* 2. PRIVATE HIGHER EDUCATION INSTITUTIONS */}
-              <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs hover:shadow-md transition-all duration-300 flex flex-col justify-between space-y-6">
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-black uppercase tracking-wider text-amber-700">
-                      Private Higher Education · Autonomous Universities
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-black text-slate-950">
-                      Private Universities &amp; Colleges
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                      Adapted for private university systems, autonomous colleges, and laboratory custodians requiring multi-office clearances and usage summaries.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2.5 pt-2">
-                    {[
-                      {
-                        title: 'Multi-Tier Dean & Custodian Hierarchy',
-                        desc: 'Flexible routing through laboratory custodians, department chairs, college deans, and vice presidents.',
-                        iconColor: 'text-[#FDB813]',
-                      },
-                      {
-                        title: '12-Hour Real-Time Conflict Locking',
-                        desc: 'Continuous conflict engine locks venue slots instantly to eliminate duplicate bookings and room friction.',
-                        iconColor: 'text-[#8CC63F]',
-                      },
-                      {
-                        title: 'QR Code Security Gate Verification',
-                        desc: 'Digital gate passes generated upon approval for campus security guards and visitor checkpoint verification.',
-                        iconColor: 'text-[#0077C8]',
-                      },
-                      {
-                        title: 'Space Utilization & Financial Reporting',
-                        desc: 'Detailed analytics on peak occupancy hours, room efficiency, and maintenance budgeting for trustees.',
-                        iconColor: 'text-[#0B1528]',
-                      },
-                    ].map((cap) => (
-                      <div key={cap.title} className="flex items-start gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                        <CheckCircle2 className={`w-4 h-4 ${cap.iconColor} shrink-0 mt-0.5`} />
-                        <div>
-                          <strong className="text-xs font-bold text-slate-900 block">{cap.title}</strong>
-                          <span className="text-[11px] text-slate-600">{cap.desc}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <a
-                    href="/request-demo"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/request-demo');
-                    }}
-                    className="font-bold text-[#0077C8] hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Request Demo</span>
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                  </a>
-                  <a
-                    href="/access"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate('/access');
-                    }}
-                    className="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-                  >
-                    Private University Sign In →
+                    University Sign In →
                   </a>
                 </div>
               </div>
