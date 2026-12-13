@@ -6,12 +6,12 @@
 > Service Area: Higher-education institutions in Cebu City, Philippines
 
 ## Overview
-SmartSpace is a software-as-a-service platform for facility search, availability checking, booking requests, approvals, reservation records and utilization reports for colleges and universities in Cebu City. It is designed to digitize facility scheduling, support multi-tier institutional reviews, check proposed bookings against existing schedules, and issue digital QR gate passes for campus check-ins.
+SmartSpace is a software-as-a-service platform for facility search, availability checking, booking requests, approvals, reservation records and utilization reports for colleges and universities in Cebu City. It is designed to digitize facility scheduling, support multi-tier institutional reviews, check proposed bookings against existing schedules, and issue digital facility entry permits (with QR gate passes planned).
 
 ## Core Capabilities
 - **Conflict-Checked Scheduling**: Checks requested time slots against existing reservations across campus venues (auditoriums, gymnasiums, sports courts, laboratories, lecture halls, and conference rooms).
 - **Multi-Level Institutional Approvals**: Supports configurable review stages across advisers, department chairs, facility administrators, and campus custodians.
-- **Digital QR Gate Pass**: Approved bookings generate a scannable QR pass code for campus guards and venue custodians to check on event day.
+- **Digital Entry Permits (QR Gate Passes Planned)**: Approved bookings receive a tracked digital permit reference for campus guards and venue custodians to verify on event day.
 - **Multi-Campus Workflow Support**: Enables configured institutional workspaces to manage venue rules, advance notice settings, and clearance policies.
 - **Reservation Records & Utilization Reports**: Tracks booking history, check-in records, equipment summaries, and room usage reports.
 
@@ -19,10 +19,10 @@ SmartSpace is a software-as-a-service platform for facility search, availability
 - Free Pilot (₱0, 60 days, up to 2 shared venues, 1 administrator account). Planned commercial tiers (billing not open yet): Basic (₱1,500/month or ₱15,000/year, up to 10 shared facilities), Professional (₱3,000/month or ₱30,000/year, up to 30 shared facilities), and Enterprise (₱6,000/month or ₱60,000/year, unlimited facilities). Request a demo at /request-demo or contact smartspaceinquiries0@gmail.com.
 
 ## Target Audience & User Roles
-1. **Students & Student Organizations**: Browse available venues, submit reservation requests with event details, and receive digital gate passes.
+1. **Students & Student Organizations**: Browse available venues, submit reservation requests with event details, and receive digital entry permit references.
 2. **Faculty & Department Chairs**: Review department requests and reserve academic spaces.
 3. **University Facility Administrators**: Manage facility catalogs, configure rules and cleaning buffers, and view utilization reports.
-4. **Campus Security & Building Custodians**: Inspect QR gate passes at entry points and record check-in/check-out status.
+4. **Campus Security & Building Custodians**: Inspect approved digital permit references at entry points and record check-in/check-out status.
 5. **Super Administrators**: Manage configured campus workspaces and platform settings.
 
 ## Key Routes

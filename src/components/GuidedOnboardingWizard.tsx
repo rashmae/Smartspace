@@ -81,7 +81,7 @@ export const GuidedOnboardingWizard: React.FC<GuidedOnboardingWizardProps> = ({
     return {
       path: '/user/register',
       ctaLabel: 'Create Campus Requester Account',
-      summary: 'Browse sample auditoriums, arenas, and computing labs with availability checks and digital QR gate passes.',
+      summary: 'Browse sample auditoriums, arenas, and computing labs with availability checks and digital entry permits.',
     };
   };
 
@@ -178,7 +178,7 @@ export const GuidedOnboardingWizard: React.FC<GuidedOnboardingWizardProps> = ({
                   {
                     id: 'student_org' as RoleChoice,
                     title: 'Student Org Officer',
-                    desc: 'Reserve campus venues and receive QR gate passes.',
+                    desc: 'Reserve campus venues and receive digital entry permits.',
                     icon: <Users className="w-5 h-5 text-[#0077C8]" />,
                   },
                   {
@@ -351,7 +351,7 @@ export const GuidedOnboardingWizard: React.FC<GuidedOnboardingWizardProps> = ({
                   {
                     id: 'governance' as GoalChoice,
                     title: 'Full Multi-Campus Governance',
-                    meta: 'Audit trails, analytics & QR gate security',
+                    meta: 'Audit trails, analytics & permit verification',
                     icon: <Layers className="w-4 h-4 text-emerald-700" />,
                   },
                 ].map((opt) => {

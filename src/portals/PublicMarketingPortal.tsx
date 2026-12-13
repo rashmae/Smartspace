@@ -44,7 +44,7 @@ import {
   ArrowRight,
   ChevronRight,
   CheckCircle2,
-  QrCode,
+  FileCheck2,
   Search,
   Lock,
   MapPin,
@@ -158,7 +158,7 @@ export const PublicMarketingPortal: React.FC = () => {
       eloOutcome: 'Designed to track varsity windows and multi-step clearance approvals',
       eloStats: [
         { num: '800', label: 'Illustrative Capacity' },
-        { num: 'QR', label: 'Gate Pass Workflow' },
+        { num: 'Permit', label: 'Approval Workflow' },
       ],
       monogramType: 'gym',
     },
@@ -326,9 +326,9 @@ export const PublicMarketingPortal: React.FC = () => {
     {
       id: 'q3',
       topic: 'Gate & Venue Access',
-      icon: 'qrcode' as const,
+      icon: 'permit' as const,
       q: 'How are physical campus gates and keys managed on event day?',
-      a: 'Once an institutional administrator approves a reservation, SmartSpace generates a digital QR Gate Pass reference tied to that booking record so campus security and building custodians can inspect booking details at the venue.',
+      a: 'Once an institutional administrator approves a reservation, SmartSpace issues a digital facility permit reference tied to that booking record so campus security and building custodians can verify booking details at the venue. Scannable QR gate passes are planned.',
     },
     {
       id: 'q4',
@@ -349,7 +349,7 @@ export const PublicMarketingPortal: React.FC = () => {
       topic: 'Pilot & Privacy',
       icon: 'sliders' as const,
       q: 'Are campuses charged during the pilot, and how is institutional data handled?',
-      a: 'No online payments are collected yet—every institution starts on a free 60-day pilot, with planned PHP tiers and RA 10173 Data Privacy Act alignment documented for institutional review.',
+      a: 'No online payments are collected yet—every institution starts on a free 60-day pilot (₱0). Planned monthly institutional rates are Basic ₱1,500/mo, Professional ₱3,000/mo, and Enterprise ₱6,000/mo, with RA 10173 Data Privacy Act alignment documented for institutional review.',
     },
   ];
 
@@ -674,7 +674,7 @@ export const PublicMarketingPortal: React.FC = () => {
                 {
                   num: '04',
                   title: 'Efficient Governance',
-                  desc: 'Support facility administrators with automated approvals, conflict locks, and comprehensive logs for transparent operations.',
+                  desc: 'Support facility administrators with structured approvals, conflict locks, and comprehensive logs for transparent operations.',
                   accent: 'border-t-4 border-t-[#0B1528]',
                 },
               ].map((pillar, idx) => (
@@ -889,7 +889,7 @@ export const PublicMarketingPortal: React.FC = () => {
                 </span>
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                Search open rooms, prevent overlapping schedules, and issue scannable QR permits in one workspace.
+                Search open rooms, prevent overlapping schedules, and issue digital approval permits in one workspace.
               </p>
             </div>
 
@@ -912,12 +912,12 @@ export const PublicMarketingPortal: React.FC = () => {
                   highlights: ['Time-block overlap guard', 'Maintenance buffer windows', 'Advance notice enforcement'],
                 },
                 {
-                  icon: <QrCode className="w-5 h-5 text-[#3f7d0a]" />,
+                  icon: <FileCheck2 className="w-5 h-5 text-[#3f7d0a]" />,
                   iconBg: 'bg-lime-50 border-lime-200/80',
-                  kicker: '03 · Approvals & Gate Pass',
-                  title: 'Digital Routing & QR Permits',
-                  desc: 'Route endorsements to advisers and facility custodians, then issue verifiable QR gate passes on approval.',
-                  highlights: ['Endorsement tracking', 'Scannable QR gate permits', 'Exportable usage logs'],
+                  kicker: '03 · Approvals & Entry Permits',
+                  title: 'Digital Routing & Permits',
+                  desc: 'Route endorsements to advisers and facility custodians, then issue a tracked digital permit reference on approval.',
+                  highlights: ['Endorsement tracking', 'Digital permit references', 'Exportable usage logs'],
                 },
               ].map((feat) => (
                 <div
@@ -1003,11 +1003,11 @@ export const PublicMarketingPortal: React.FC = () => {
             {
               step: '05',
               date: 'Access',
-              title: 'Receive QR Permit',
+              title: 'Receive Entry Permit',
               description:
-                'Receive digital confirmation and a scannable QR gate pass for campus security verification.',
+                'Receive digital confirmation and a verified permit reference number for campus check-in.',
               image: FACILITY_IMAGES.multipurposeHall,
-              imageAlt: 'Multipurpose university hall ready for event check-in with QR gate pass',
+              imageAlt: 'Multipurpose university hall ready for event check-in with an approved permit reference',
             },
           ]}
         />
@@ -1066,8 +1066,8 @@ export const PublicMarketingPortal: React.FC = () => {
                   },
                   {
                     num: '04',
-                    title: 'QR Gate Passes',
-                    desc: 'Every approved booking creates a digital QR code pass that campus guards or staff can verify.',
+                    title: 'Digital Entry Permits',
+                    desc: 'Every approved booking creates a tracked permit reference code that campus guards or staff can verify (QR gate passes planned).',
                   },
                   {
                     num: '05',

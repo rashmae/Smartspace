@@ -22,7 +22,6 @@ import {
   Users, 
   GraduationCap, 
   FileCheck2, 
-  QrCode, 
   Zap, 
   HelpCircle, 
   ChevronRight, 
@@ -86,7 +85,7 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
             </div>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-              SmartSpace centralizes university facility discovery, live availability validation, multi-level administrative approvals, and verifiable QR gate permits — replacing lost paper request slips, physical logbooks, and venue double-bookings across higher education institutions.
+              SmartSpace centralizes university facility discovery, live availability validation, multi-level administrative approvals, and tracked digital entry permits — replacing lost paper request slips, physical logbooks, and venue double-bookings across higher education institutions.
             </p>
 
             {/* Primary Action Buttons */}
@@ -129,7 +128,7 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
                   className="flex items-center gap-1.5 hover:text-white transition-colors cursor-pointer"
                 >
                   <Mail className="w-4 h-4 text-purple-400" />
-                  <span>Email Alerts Suite</span>
+                  <span>Notice Mockup Previews</span>
                 </button>
               )}
               {onOpenOgPreview && (
@@ -156,7 +155,7 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
               </div>
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Digital QR Passes</span>
+                <span>Digital Entry Permits</span>
               </div>
             </div>
           </div>
@@ -267,7 +266,7 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                  <span><strong>Digital Permit with QR Code:</strong> Present your mobile permit directly to campus security or building custodians.</span>
+                  <span><strong>Digital Permit Reference:</strong> Present your approved permit code directly to campus security or building custodians.</span>
                 </div>
               </div>
             </div>
@@ -337,11 +336,11 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
 
           <div className="p-5 rounded-2xl bg-slate-800/80 border border-slate-700 space-y-2">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
-              <QrCode className="w-5 h-5" />
+              <FileCheck2 className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-white text-sm">Verifiable QR Permits</h3>
+            <h3 className="font-bold text-white text-sm">Digital Entry Permits</h3>
             <p className="text-slate-400 leading-relaxed">
-              Every approved booking generates a scannable permit reference and QR code, readable by security guards at facility entrances.
+              Every approved booking issues a tracked digital permit reference code that security staff can verify (QR gate passes planned).
             </p>
           </div>
 
@@ -416,7 +415,7 @@ export const LandingAndLogin: React.FC<LandingAndLoginProps> = ({
             </span>
             <h3 className="font-bold text-slate-900 text-sm">Verified Entry Permit</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Approved requesters receive a digital permit with QR verification, eliminating printed paperwork and signature slips.
+              Approved requesters receive a digital permit reference, eliminating printed paperwork and signature slips.
             </p>
           </div>
         </div>

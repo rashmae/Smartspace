@@ -20,6 +20,7 @@ import {
   extractWorkbookSignatureTrailer,
   verifyWorkbookSignatureRemote,
 } from '../utils/securityValidation';
+import { BookingAttachmentsList } from './BookingAttachmentsList';
 
 export const AdminRecordsView: React.FC = () => {
   const { 
@@ -27,6 +28,9 @@ export const AdminRecordsView: React.FC = () => {
     currentInstitution, 
     handledFacilities,
     isLoggedIn,
+    currentRole,
+    currentUser,
+    hasFacilityAuthority,
     resetBookingsToDefault,
     addToast
   } = useApp();
@@ -360,6 +364,21 @@ export const AdminRecordsView: React.FC = () => {
                 </div>
               </div>
 
+              {r.attachments && r.attachments.length > 0 && (
+                <BookingAttachmentsList
+                  attachments={r.attachments}
+                  canView={
+                    currentRole === 'super_admin' ||
+                    hasFacilityAuthority(r.facilityId) ||
+                    Boolean(
+                      currentUser?.email &&
+                        r.requesterEmail?.toLowerCase() === currentUser.email.toLowerCase()
+                    )
+                  }
+                  compact
+                />
+              )}
+
               {r.permitReference && (
                 <div className="text-[11px] text-emerald-700 bg-emerald-50 p-2 rounded-lg border border-emerald-200">
                   Permit Reference: <strong>{r.permitReference}</strong>
@@ -412,13 +431,28 @@ export const AdminRecordsView: React.FC = () => {
                     </td>
 
                     {/* Event & Purpose */}
-                    <td className="py-3 px-4 max-w-xs">
+                    <td className="py-3 px-4 max-w-xs space-y-1.5">
                       <div className="font-semibold text-slate-900 truncate" title={r.eventName}>
                         {r.eventName}
                       </div>
                       <div className="text-[11px] text-slate-500 truncate" title={r.purpose}>
                         {r.purpose}
                       </div>
+                      {r.attachments && r.attachments.length > 0 && (
+                        <BookingAttachmentsList
+                          attachments={r.attachments}
+                          canView={
+                            currentRole === 'super_admin' ||
+                            hasFacilityAuthority(r.facilityId) ||
+                            Boolean(
+                              currentUser?.email &&
+                                r.requesterEmail?.toLowerCase() ===
+                                  currentUser.email.toLowerCase()
+                            )
+                          }
+                          compact
+                        />
+                      )}
                     </td>
 
                     {/* Requester */}

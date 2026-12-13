@@ -3,7 +3,17 @@ import { useApp } from '../context/AppContext';
 import { useConsent } from '../context/ConsentContext';
 import { BUSINESS_CONFIG } from '../config/business';
 import { PrivacyFormConsent } from './PrivacyFormConsent';
-import { BookingRequest } from '../types';
+import { BookingAttachment, BookingRequest } from '../types';
+import { auth } from '../lib/firebase';
+import {
+  MAX_BOOKING_ATTACHMENTS_PER_REQUEST,
+  deleteBookingAttachmentsBestEffort,
+  formatFileSize,
+  formatStorageFailureMessage,
+  isStorageConfiguredInConfig,
+  uploadBookingAttachment,
+  validateBookingAttachmentFile,
+} from '../lib/storageService';
 import {
   AlertCircle,
   CheckCircle2,
@@ -14,6 +24,13 @@ import {
   Info,
   Check,
   Globe,
+  Paperclip,
+  Upload,
+  FileText,
+  Image as ImageIcon,
+  Trash2,
+  Loader2,
+  Lock,
 } from 'lucide-react';
 import { TIME_OPTIONS, formatTo12Hour, formatTimeRange } from '../utils/timeFormat';
 
@@ -45,6 +62,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     selectedFacility,
     setSelectedFacility,
     submitBooking,
+    userBookings,
     checkTimeConflict,
     setActiveView,
     currentRole,
@@ -89,6 +107,19 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submittedBooking, setSubmittedBooking] = useState<BookingRequest | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<
+    {
+      id: string;
+      file: File;
+      contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+      sha256Hex: string;
+      safeFilename: string;
+    }[]
+  >([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [storageSetupNotice, setStorageSetupNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState<string | null>(null);
 
   const eventNameRef = useRef<HTMLInputElement>(null);
   const customPurposeRef = useRef<HTMLInputElement>(null);
@@ -96,6 +127,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const attendeesRef = useRef<HTMLInputElement>(null);
   const requesterNameRef = useRef<HTMLInputElement>(null);
   const requesterEmailRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync selected facility and any prefilled schedule slot
   useEffect(() => {
@@ -158,9 +190,64 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     return attendees > 0 && attendees <= activeFacility.capacity;
   }, [attendees, activeFacility]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    e.target.value = '';
+    if (!fileList || fileList.length === 0) return;
+
+    setAttachmentError(null);
+    setStorageSetupNotice(null);
+
+    const incomingFiles = Array.from(fileList);
+    if (selectedFiles.length + incomingFiles.length > MAX_BOOKING_ATTACHMENTS_PER_REQUEST) {
+      setAttachmentError(
+        `You can attach up to ${MAX_BOOKING_ATTACHMENTS_PER_REQUEST} supporting files per reservation request.`
+      );
+      return;
+    }
+
+    const validatedEntries: typeof selectedFiles = [];
+    for (const file of incomingFiles) {
+      const duplicate = selectedFiles.some(
+        (existing) => existing.file.name === file.name && existing.file.size === file.size
+      );
+      if (duplicate) {
+        setAttachmentError(`"${file.name}" is already attached.`);
+        return;
+      }
+
+      const check = await validateBookingAttachmentFile(file);
+      if (!check.valid || !check.contentType || !check.sha256Hex || !check.safeFilename) {
+        setAttachmentError(
+          check.error || `"${file.name}" could not be attached. Only PDF, JPG, and PNG files up to 5 MB are allowed.`
+        );
+        return;
+      }
+
+      validatedEntries.push({
+        id: `sel_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        file,
+        contentType: check.contentType,
+        sha256Hex: check.sha256Hex,
+        safeFilename: check.safeFilename,
+      });
+    }
+
+    setSelectedFiles((prev) => [...prev, ...validatedEntries]);
+  };
+
+  const handleRemoveSelectedFile = (id: string) => {
+    setSelectedFiles((prev) => prev.filter((item) => item.id !== id));
+    setAttachmentError(null);
+    setStorageSetupNotice(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg(null);
+    setAttachmentError(null);
+    setStorageSetupNotice(null);
     const errors: Record<string, string> = {};
 
     if (!eventName.trim()) {
@@ -208,7 +295,94 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       return;
     }
 
+    // Run duration, advance-window, and pending-cap policy checks BEFORE any cloud file upload
+    const [sh, sm] = startTime.split(':').map(Number);
+    const [eh, em] = endTime.split(':').map(Number);
+    const maxDurationHours = platformSettings.maxBookingDurationHours || 8;
+    if ((eh * 60 + em - (sh * 60 + sm)) / 60 > maxDurationHours) {
+      setErrorMsg(`Booking duration exceeds the platform limit of ${maxDurationHours} hour(s) per request.`);
+      return;
+    }
+
+    const advanceDaysLimit = platformSettings.defaultAdvanceBookingDays || 30;
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+    const requestedDate = new Date(`${date}T00:00:00`);
+    if (!Number.isNaN(requestedDate.getTime())) {
+      const diffDays = Math.round((requestedDate.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays > advanceDaysLimit) {
+        setErrorMsg(`Reservations can only be submitted up to ${advanceDaysLimit} day(s) in advance per platform rules.`);
+        return;
+      }
+    }
+
+    const enforcedEmail =
+      isLoggedIn && currentUser?.email ? currentUser.email.trim().toLowerCase() : requesterEmail.trim().toLowerCase();
+    const maxPending = platformSettings.maxPendingBookingsPerUser || 5;
+    const userPendingCount = userBookings.filter(
+      (b) => b.status === 'pending' && b.requesterEmail?.trim().toLowerCase() === enforcedEmail
+    ).length;
+    if (userPendingCount >= maxPending) {
+      setErrorMsg(
+        `You currently have ${userPendingCount} pending booking request(s), which reaches the platform limit of ${maxPending}.`
+      );
+      return;
+    }
+
     setFieldErrors({});
+    const preGeneratedBookingId =
+      'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 5);
+    const uploadedAttachments: BookingAttachment[] = [];
+
+    if (selectedFiles.length > 0) {
+      if (!isLoggedIn || !auth.currentUser || !auth.currentUser.emailVerified) {
+        const msg =
+          'Attachments require a verified Firebase sign-in so files are securely uploaded to Firebase Storage. Sign in with your institutional Google account or remove the attachment(s) to submit without files.';
+        setAttachmentError(msg);
+        setErrorMsg(msg);
+        return;
+      }
+
+      if (!isStorageConfiguredInConfig()) {
+        const msg =
+          'Firebase Storage bucket is not configured in firebase-applet-config.json. Enable Firebase Storage in the Firebase Console before uploading attachments.';
+        setStorageSetupNotice(msg);
+        setErrorMsg(msg);
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        for (let idx = 0; idx < selectedFiles.length; idx += 1) {
+          const item = selectedFiles[idx];
+          setUploadStatusText(`Uploading attachment ${idx + 1} of ${selectedFiles.length}: ${item.safeFilename} (0%)`);
+          const uploaded = await uploadBookingAttachment({
+            file: item.file,
+            institutionId: hostInstitution.id,
+            facilityId,
+            bookingId: preGeneratedBookingId,
+            onProgress: (pct) => {
+              setUploadStatusText(
+                `Uploading attachment ${idx + 1} of ${selectedFiles.length}: ${item.safeFilename} (${pct}%)`
+              );
+            },
+          });
+          uploadedAttachments.push(uploaded);
+        }
+      } catch (err) {
+        await deleteBookingAttachmentsBestEffort(uploadedAttachments);
+        const formatted = formatStorageFailureMessage(err);
+        setAttachmentError(formatted.message);
+        if (formatted.setupRequired) {
+          setStorageSetupNotice(formatted.message);
+        }
+        setErrorMsg(`Attachment upload failed: ${formatted.message}`);
+        setUploadStatusText(null);
+        setIsSubmitting(false);
+        return;
+      }
+      setUploadStatusText(null);
+    }
 
     recordFormConsent({
       formName: 'BookingForm',
@@ -219,6 +393,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     const finalPurpose = purpose === 'Other' ? customPurpose : purpose;
 
     const result = submitBooking({
+      id: preGeneratedBookingId,
       facilityId,
       eventName,
       purpose: finalPurpose,
@@ -231,11 +406,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       requesterEmail,
       organization,
       notes,
+      ...(uploadedAttachments.length > 0 ? { attachments: uploadedAttachments } : {}),
     });
 
+    setIsSubmitting(false);
+
     if (!result.success) {
+      if (uploadedAttachments.length > 0) {
+        await deleteBookingAttachmentsBestEffort(uploadedAttachments);
+      }
       setErrorMsg(result.error || 'Failed to submit booking request.');
     } else if (result.booking) {
+      setSelectedFiles([]);
       setSubmittedBooking(result.booking);
     }
   };
@@ -305,6 +487,14 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                 <span className="text-slate-600">Attendees:</span>
                 <span className="font-semibold text-slate-900">{submittedBooking.attendees} persons</span>
               </div>
+              {submittedBooking.attachments && submittedBooking.attachments.length > 0 && (
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-600">Attachments:</span>
+                  <span className="font-semibold text-slate-900 text-right">
+                    {submittedBooking.attachments.map((a) => a.name).join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="text-xs text-amber-950 bg-amber-50 p-3 rounded border border-amber-200">
@@ -332,6 +522,9 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                   setSubmittedBooking(null);
                   setEventName('');
                   setNotes('');
+                  setSelectedFiles([]);
+                  setAttachmentError(null);
+                  setStorageSetupNotice(null);
                   setPrivacyAgreed(false);
                 }}
                 className="py-2.5 px-3 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
@@ -805,6 +998,127 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             </div>
           </fieldset>
 
+          {/* Section 5: Supporting Document Attachments */}
+          <fieldset className="space-y-3 pt-2 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                <span>5. Supporting Documents (Optional)</span>
+              </legend>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
+                <Lock className="w-3 h-3 text-slate-500" aria-hidden="true" />
+                <span>Visible only to you and authorized facility approvers</span>
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <label htmlFor="booking-attachments-input" className="block text-xs font-semibold text-slate-800">
+                    Attach endorsement letters, adviser approvals, or event layouts
+                  </label>
+                  <p className="text-[11px] text-slate-600">
+                    Accepted formats: <strong>PDF, JPG, PNG</strong> · Max <strong>5 MB</strong> per file (up to {MAX_BOOKING_ATTACHMENTS_PER_REQUEST} files).
+                  </p>
+                </div>
+
+                <div className="shrink-0">
+                  <input
+                    ref={fileInputRef}
+                    id="booking-attachments-input"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    multiple
+                    onChange={handleFilesSelected}
+                    disabled={isSubmitting || selectedFiles.length >= MAX_BOOKING_ATTACHMENTS_PER_REQUEST}
+                    className="sr-only"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isSubmitting || selectedFiles.length >= MAX_BOOKING_ATTACHMENTS_PER_REQUEST}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#0077C8]" aria-hidden="true" />
+                    <span>Select File(s)</span>
+                  </button>
+                </div>
+              </div>
+
+              {(!isLoggedIn || !auth.currentUser?.emailVerified) && (
+                <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 flex items-start gap-2">
+                  <Info className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Real file uploads require a verified institutional Google sign-in and configured Firebase Storage (uploads are never simulated in Demo Mode).
+                  </span>
+                </div>
+              )}
+
+              {selectedFiles.length > 0 && (
+                <ul className="space-y-1.5 pt-1">
+                  {selectedFiles.map((item) => {
+                    const isPdf = item.contentType === 'application/pdf';
+                    return (
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isPdf ? (
+                            <FileText className="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <ImageIcon className="w-4 h-4 text-[#0077C8] shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="font-medium text-slate-900 truncate">{item.safeFilename}</span>
+                          <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
+                            {formatFileSize(item.file.size)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSelectedFile(item.id)}
+                          disabled={isSubmitting}
+                          aria-label={`Remove ${item.safeFilename}`}
+                          className="p-1 text-slate-500 hover:text-red-700 rounded cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {uploadStatusText && (
+                <div role="status" className="text-xs text-[#0077C8] bg-blue-50 border border-blue-200 rounded-md px-3 py-2 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span>{uploadStatusText}</span>
+                </div>
+              )}
+
+              {attachmentError && (
+                <div role="alert" className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-md px-3 py-2 flex items-start gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{attachmentError}</span>
+                </div>
+              )}
+
+              {storageSetupNotice && (
+                <div className="text-[11px] text-slate-800 bg-slate-100 border border-slate-300 rounded-md p-3 space-y-1">
+                  <strong className="block text-slate-900">Firebase Storage Setup Required</strong>
+                  <p>{storageSetupNotice}</p>
+                  <p className="text-slate-600">
+                    Admin steps: Open Firebase Console → <strong>Build → Storage → Get started</strong>, then run{' '}
+                    <code className="font-mono bg-white px-1 py-0.5 rounded border border-slate-200">
+                      firebase deploy --only storage,firestore:rules
+                    </code>
+                    .
+                  </p>
+                </div>
+              )}
+            </div>
+          </fieldset>
+
           {/* Protocol & Platform Rules Disclosure */}
           <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs text-slate-700 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-[#0077C8] shrink-0 mt-0.5" aria-hidden="true" />
@@ -839,7 +1153,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           {/* RA 10173 Collection Notice & Unchecked Consent */}
           <PrivacyFormConsent
             idPrefix="booking-form"
-            purpose="Evaluate your reservation request, check schedule conflicts, issue digital QR gate passes if approved, and maintain campus audit trails."
+            purpose="Evaluate your reservation request, check schedule conflicts, issue digital facility permit references if approved, and maintain campus audit trails."
             recipients="Authorized administrators and assigned facility custodians of the host campus workspace, plus Google Firebase storage."
             retention={BUSINESS_CONFIG.retentionPeriods.bookingAndAuditLogs}
             requiredConsentText={BOOKING_CONSENT_TEXT}
@@ -860,20 +1174,26 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             </button>
             <button
               type="submit"
-              disabled={conflictCheck.hasConflict || (isExternalBooking && !isExternalAllowed)}
+              disabled={isSubmitting || conflictCheck.hasConflict || (isExternalBooking && !isExternalAllowed)}
               className={`flex items-center gap-1.5 px-6 py-2.5 rounded-lg text-xs font-bold text-white shadow-xs transition-all cursor-pointer ${
-                conflictCheck.hasConflict || (isExternalBooking && !isExternalAllowed)
+                isSubmitting || conflictCheck.hasConflict || (isExternalBooking && !isExternalAllowed)
                   ? 'bg-slate-500 cursor-not-allowed opacity-75'
                   : 'bg-[#0077C8] hover:bg-[#0060a3] active:scale-98'
               }`}
             >
-              <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              {isSubmitting ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
               <span>
-                {isExternalBooking
-                  ? !isExternalAllowed
-                    ? 'External Bookings Not Allowed'
-                    : 'Submit Cross-University Request'
-                  : 'Submit Reservation Request'}
+                {isSubmitting
+                  ? 'Uploading & Submitting...'
+                  : isExternalBooking
+                    ? !isExternalAllowed
+                      ? 'External Bookings Not Allowed'
+                      : 'Submit Cross-University Request'
+                    : 'Submit Reservation Request'}
               </span>
             </button>
           </div>

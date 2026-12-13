@@ -208,10 +208,10 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = () => {
     },
     {
       id: 'ai-automation',
-      label: 'Automation & Email',
+      label: 'AI & Follow-Ups',
       shortLabel: 'Tasks',
-      description: 'Review queued tasks, automated summaries, and alert delivery history.',
-      prompt: 'Check automation tasks and alerts.',
+      description: 'Review queued AI drafts, summaries, and manual coordinator follow-up notes.',
+      prompt: 'Check AI drafts and follow-up queue.',
       icon: Bot,
       badge: pendingAiReviews.length > 0 ? pendingAiReviews.length : undefined,
     },

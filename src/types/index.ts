@@ -115,6 +115,18 @@ export interface Facility {
 
 export type BookingStatus = 'pending' | 'approved' | 'rejected';
 
+export interface BookingAttachment {
+  id: string;
+  name: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  sizeBytes: number;
+  storagePath: string;
+  downloadUrl: string;
+  sha256Hex: string;
+  uploadedAt: string;
+  uploadedByUid: string;
+}
+
 export interface BookingRequest {
   id: string;
   uid?: string;
@@ -133,6 +145,7 @@ export interface BookingRequest {
   requesterEmail: string;
   organization?: string;
   notes?: string;
+  attachments?: BookingAttachment[];
   status: BookingStatus;
   createdAt: string;
   reviewedAt?: string;
@@ -158,6 +171,25 @@ export interface FacilityBusySlot {
   startTime: string;
   endTime: string;
   status: 'approved';
+}
+
+/**
+ * Deterministic 15-minute time-slot lock document stored at
+ * `/facilityTimeSlotLocks/{facilityId}__{date}__{slotIndex}` and written inside
+ * a Firestore transaction on approval to guarantee mutual exclusion when two
+ * approvals happen concurrently.
+ */
+export interface FacilityTimeSlotLock {
+  id: string;
+  institutionId: string;
+  facilityId: string;
+  date: string; // YYYY-MM-DD
+  slotIndex: number; // 0..95 (15-minute bucket)
+  bookingId: string;
+  startTime: string;
+  endTime: string;
+  lockedAt: string;
+  lockedByUid: string;
 }
 
 export interface LoginSecurityEvent {
@@ -316,18 +348,18 @@ export interface AIWorkflowRunResult {
 // ========================================================
 // EMAIL DISPATCH & DELIVERY AUDIT RECORDS
 // ========================================================
-export type EmailDeliveryStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'failed' | 'retry_scheduled';
+export type EmailDeliveryStatus = 'draft_ready' | 'pending_followup' | 'queued' | 'sending' | 'sent' | 'delivered' | 'failed' | 'retry_scheduled';
 
 export interface EmailDeliveryRecord {
   id: string;
   jobId?: string;
   subject: string;
   inquiryType?: string;
-  recipientCount: number; // Stored securely; addresses kept private
+  recipientCount: number;
   status: EmailDeliveryStatus;
   timestamp: string;
   formattedTime: string;
-  provider: 'Resend' | 'SmartSpace Cloud Dispatcher';
+  provider: 'Local Draft Queue (No Auto-Send)' | 'Resend' | 'SmartSpace Cloud Dispatcher';
   idempotencyKey: string;
   errorMessage?: string;
   retryAttempt: number;

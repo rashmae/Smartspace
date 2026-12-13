@@ -26,6 +26,7 @@ import { formatDateTime12Hour, formatTimeRange, formatTo12Hour } from '../utils/
 import { ReservationCalendar } from './ReservationCalendar';
 import { BookingFormModal } from './CalendarDialogs';
 import { PrefilledBookingSlot } from './BookingForm';
+import { BookingAttachmentsList } from './BookingAttachmentsList';
 
 export const AdminRequestsView: React.FC = () => {
   const { 
@@ -34,6 +35,7 @@ export const AdminRequestsView: React.FC = () => {
     lockedFacilities,
     authorizedFacilityIds,
     currentRole,
+    hasFacilityAuthority,
     allInstitutions,
     currentUser,
     approveBooking, 
@@ -66,6 +68,17 @@ export const AdminRequestsView: React.FC = () => {
   const [unlockCode, setUnlockCode] = useState('');
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
+  const [approvingBookingId, setApprovingBookingId] = useState<string | null>(null);
+
+  const handleDirectApprove = async (bookingId: string) => {
+    if (approvingBookingId) return;
+    setApprovingBookingId(bookingId);
+    try {
+      return await approveBooking(bookingId);
+    } finally {
+      setApprovingBookingId((prev) => (prev === bookingId ? null : prev));
+    }
+  };
 
   const pendingRequests = institutionBookings.filter((b) => b.status === 'pending');
   const allRequests = institutionBookings;
@@ -213,7 +226,7 @@ export const AdminRequestsView: React.FC = () => {
           authorizedFacilityIds={currentRole === 'super_admin' ? undefined : authorizedFacilityIds}
           onCreate={(prefill) => setCalendarPrefillSlot(prefill)}
           onCancel={(bookingId) => cancelBooking(bookingId)}
-          onApprove={(bookingId) => approveBooking(bookingId)}
+          onApprove={(bookingId) => handleDirectApprove(bookingId)}
           onReject={(bookingId, reason) => rejectBooking(bookingId, reason)}
           checkConflict={checkTimeConflict}
           defaultView="week"
@@ -315,6 +328,22 @@ export const AdminRequestsView: React.FC = () => {
                         Special Notes: "{booking.notes}"
                       </div>
                     )}
+                    {booking.attachments && booking.attachments.length > 0 && (
+                      <div className="pl-5 pt-1">
+                        <BookingAttachmentsList
+                          attachments={booking.attachments}
+                          canView={
+                            currentRole === 'super_admin' ||
+                            hasFacilityAuthority(booking.facilityId) ||
+                            Boolean(
+                              currentUser?.email &&
+                                booking.requesterEmail?.toLowerCase() ===
+                                  currentUser.email.toLowerCase()
+                            )
+                          }
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -399,17 +428,23 @@ export const AdminRequestsView: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => approveBooking(booking.id)}
-                      disabled={conflict.hasConflict}
+                      onClick={() => handleDirectApprove(booking.id)}
+                      disabled={conflict.hasConflict || approvingBookingId === booking.id}
                       className={`px-4 py-1.5 rounded-lg text-xs font-bold text-white shadow-xs transition-colors flex items-center gap-1.5 ${
-                        conflict.hasConflict
+                        conflict.hasConflict || approvingBookingId === booking.id
                           ? 'bg-slate-600 cursor-not-allowed'
                           : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer'
                       }`}
-                      title={conflict.hasConflict ? 'Cannot approve due to conflicting reservation' : 'Approve reservation'}
+                      title={
+                        conflict.hasConflict
+                          ? 'Cannot approve due to conflicting reservation'
+                          : approvingBookingId === booking.id
+                          ? 'Locking time slot and approving...'
+                          : 'Approve reservation'
+                      }
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Direct Approve</span>
+                      <span>{approvingBookingId === booking.id ? 'Locking Slot...' : 'Direct Approve'}</span>
                     </button>
                   </div>
                 </div>

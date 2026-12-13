@@ -96,12 +96,13 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
     included: [
       'Facility directory listing for your own campus',
       'Live availability schedule',
+      'Conflict detection',
       'Basic booking requests',
     ],
     notIncluded: [
       'Multi-tier approval routing',
       'Conflict-override audit trail',
-      'QR gate passes',
+      'QR gate passes (Planned)',
       'Cross-university directory listing',
       'Utilization analytics',
     ],
@@ -137,7 +138,7 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
   {
     id: 'professional',
     name: 'Professional',
-    description: 'Planned full workflow for campuses with custodian routing and QR gate passes.',
+    description: 'Planned full workflow for campuses with custodian routing and QR gate passes (Planned).',
     monthlyPrice: 3000,
     annualPrice: 30000,
     annualMonthlyEquivalent: 2500,
@@ -153,7 +154,7 @@ export const PRICING_PLANS: readonly PricingPlan[] = [
     included: [
       'Everything in Basic',
       'Multi-department and custodian routing',
-      'QR gate passes',
+      'QR gate passes (Planned)',
       'Immutable approval logs',
       'Downloadable utilization analytics',
     ],
@@ -265,7 +266,17 @@ export const COMPARISON_CATEGORIES: readonly ComparisonCategory[] = [
       },
       {
         id: 'conflict-detection',
-        feature: 'Conflict detection and core approval workflow',
+        feature: 'Automated conflict detection',
+        values: {
+          'free-pilot': { type: 'included', label: 'Included' },
+          basic: { type: 'included', label: 'Included' },
+          professional: { type: 'included', label: 'Included' },
+          enterprise: { type: 'included', label: 'Included' },
+        },
+      },
+      {
+        id: 'core-approval-workflow',
+        feature: 'Core multi-user approval workflow',
         values: {
           'free-pilot': { type: 'not-included', label: 'Not included' },
           basic: { type: 'included', label: 'Included' },
@@ -292,7 +303,7 @@ export const COMPARISON_CATEGORIES: readonly ComparisonCategory[] = [
     rows: [
       {
         id: 'qr-gate-passes',
-        feature: 'QR gate passes',
+        feature: 'QR gate passes (Planned)',
         footnote: 6,
         values: {
           'free-pilot': { type: 'not-included', label: 'Not included' },
@@ -386,7 +397,7 @@ export const PRICING_FOOTNOTES: readonly PricingFootnote[] = [
   {
     number: 4,
     id: 'fn-4',
-    text: 'Free Pilot provides 60 days (one evaluation window per institution) with up to 2 shared venues and 1 administrator account. Multi-tier approval routing, conflict-override audit trails, QR gate passes, cross-university directory listings, and utilization analytics are not included in Free Pilot.',
+    text: 'Free Pilot provides 60 days (one evaluation window per institution) with up to 2 shared venues, 1 administrator account, live availability schedule, and automated conflict detection. Multi-tier approval routing, conflict-override audit trails, QR gate passes (Planned), cross-university directory listings, and utilization analytics are not included in Free Pilot.',
   },
   {
     number: 5,
@@ -396,7 +407,7 @@ export const PRICING_FOOTNOTES: readonly PricingFootnote[] = [
   {
     number: 6,
     id: 'fn-6',
-    text: 'Multi-department and custodian routing, QR gate passes, immutable approval logs, and downloadable utilization analytics require Professional or Enterprise. Multi-campus administration, cross-university directory permissions, and custom institutional policies require Enterprise.',
+    text: 'Multi-department and custodian routing, QR gate passes (Planned), immutable approval logs, and downloadable utilization analytics require Professional or Enterprise. Multi-campus administration, cross-university directory permissions, and custom institutional policies require Enterprise.',
   },
   {
     number: 7,

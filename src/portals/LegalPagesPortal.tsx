@@ -120,7 +120,7 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
         { id: 'service-pilot', label: '1. Service Description & Pilot-Stage Status' },
         { id: 'accounts-roles', label: '2. Accounts, Roles & Responsibilities' },
         { id: 'approvals', label: '3. Institutional Approval Authority' },
-        { id: 'acceptable-use', label: '4. Acceptable Use & QR Gate Pass Rules' },
+        { id: 'acceptable-use', label: '4. Acceptable Use & Entry Permit Rules' },
         { id: 'ip-content', label: '5. User Content, IP & Third-Party Services' },
         { id: 'liability', label: '6. Disclaimers & Statutory Consumer Rights' },
         { id: 'termination-changes', label: '7. Suspension, Termination & Notice of Changes' },
@@ -401,7 +401,7 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                       <strong>Portal Accounts &amp; Role Profiles:</strong> Full name, institutional email address, university/college affiliation, student organization or academic department name, and assigned platform role (requester, faculty, facility administrator, handler/custodian, or super administrator).
                     </li>
                     <li>
-                      <strong>Facility Booking &amp; Approval Records:</strong> Event title, target venue, requested date and time block, expected attendee count, adviser/endorsement notes, review decisions and rejection reasons, digital QR gate pass references, custodian assignments, and check-in/check-out records.
+                      <strong>Facility Booking &amp; Approval Records:</strong> Event title, target venue, requested date and time block, expected attendee count, adviser/endorsement notes, review decisions and rejection reasons, digital facility entry permit references, custodian assignments, and check-in/check-out records.
                     </li>
                     <li>
                       <strong>Technical &amp; Browser Storage Data:</strong> Browser `localStorage` / `sessionStorage` keys and Firebase IndexedDB entries required to keep your session and workspace functional, plus standard HTTP request metadata (such as IP address and browser user-agent) received by our Express server endpoints during active requests.
@@ -417,7 +417,7 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                       <strong>Responding to Demo &amp; Walkthrough Inquiries:</strong> Processed based on your <em>consent</em> and pre-contractual steps requested by you or your institution (Section 12(a)–(b)).
                     </li>
                     <li>
-                      <strong>Delivering Campus Facility Search, Reservations, Approvals &amp; QR Passes:</strong> Processed to fulfill institutional service arrangements and authorized campus reservation workflows (Section 12(b)).
+                      <strong>Delivering Campus Facility Search, Reservations, Approvals &amp; Entry Permits:</strong> Processed to fulfill institutional service arrangements and authorized campus reservation workflows (Section 12(b)).
                     </li>
                     <li>
                       <strong>Preventing Scheduling Conflicts, Maintaining Audit Trails &amp; Securing Access:</strong> Processed under <em>legitimate interests</em> of participating institutions and SmartSpace to prevent overlapping bookings, verify physical entry permits, and detect unauthorized access (Section 12(f)).
@@ -545,7 +545,7 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                   <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800">
                     <li>SmartSpace is currently a <strong>{BUSINESS_CONFIG.stage}</strong> built for {BUSINESS_CONFIG.serviceArea}.</li>
                     <li>Schools and universities retain full control over facility approvals—SmartSpace provides workflow software and does not guarantee room availability or approval.</li>
-                    <li>Requesters must submit truthful event details, follow campus rules, and respect digital QR gate passes.</li>
+                    <li>Requesters must submit truthful event details, follow campus rules, and respect digital facility entry permits.</li>
                     <li>Nothing in these Terms waives statutory rights under Philippine law (RA 7394 and RA 11967).</li>
                   </ul>
                 </section>
@@ -566,7 +566,7 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                     <li><strong>Institution Administrators:</strong> Configure facility profiles, operating hours, rules, custodian assignments, and review requests for their institution.</li>
                     <li><strong>Approvers &amp; Facility Handlers / Custodians:</strong> Review assigned venue requests, inspect event requirements, and log physical check-in/check-out status.</li>
                     <li><strong>Requesters (Student Organizations, Faculty &amp; Staff):</strong> Browse available venues, submit accurate reservation requests, and provide required endorsement documents.</li>
-                    <li><strong>Campus Security / Gate Staff:</strong> Inspect approved digital QR gate passes at facility entry points.</li>
+                    <li><strong>Campus Security / Gate Staff:</strong> Inspect approved digital facility entry permit references at venue entry points.</li>
                   </ul>
                   <p>Users are responsible for keeping login credentials confidential and ensuring submitted contact and event information is truthful.</p>
                 </section>
@@ -580,16 +580,16 @@ export const LegalPagesPortal: React.FC<LegalPagesPortalProps> = ({ page }) => {
                 </section>
 
                 <section id="acceptable-use" className="space-y-2.5">
-                  <h2 className="text-xl font-extrabold text-[#0B1528]">4. Acceptable Use &amp; QR Gate Pass Rules</h2>
+                  <h2 className="text-xl font-extrabold text-[#0B1528]">4. Acceptable Use &amp; Entry Permit Rules</h2>
                   <p>You agree not to misuse SmartSpace. Prohibited actions include:</p>
                   <ul className="list-disc pl-5 space-y-1.5">
                     <li>Submitting false, duplicate, or speculative reservations to block venues from other campus groups.</li>
-                    <li>Sharing, forging, altering, or reusing a digital QR gate pass for an unapproved date, time, or venue.</li>
+                    <li>Sharing, forging, altering, or reusing a digital entry permit reference for an unapproved date, time, or venue.</li>
                     <li>Attempting to bypass role boundaries, security controls, or conflict-checking mechanisms.</li>
                     <li>Uploading unlawful, defamatory, or malicious files or code.</li>
                   </ul>
                   <p>
-                    Digital QR gate passes reflect the booking status recorded at the time of approval and may be invalidated immediately if an administrator cancels or updates a reservation. Campus security staff retain final physical authority at facility entrances.
+                    Digital facility entry permits reflect the booking status recorded at the time of approval and may be invalidated immediately if an administrator cancels or updates a reservation. Campus security staff retain final physical authority at facility entrances.
                   </p>
                 </section>
 

@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Wrench,
-  QrCode,
+  FileCheck2,
   Lock,
   Users,
   Sparkles,
@@ -141,8 +141,8 @@ const PILLARS: {
     num: '03',
     label: 'Administrative Approvals',
     route: '/university/dashboard/requests',
-    controlNote: 'Custodian Sign-Off & QR Pass',
-    summary: 'Verify adviser endorsements, enforce facility access codes, and issue QR Gate Passes.',
+    controlNote: 'Custodian Sign-Off & Permit',
+    summary: 'Verify adviser endorsements, enforce facility access codes, and issue digital permit references.',
     icon: <ShieldCheck className="w-4 h-4" aria-hidden="true" />,
   },
   {
@@ -523,10 +523,10 @@ export const CampusPrecisionShowcase: React.FC<CampusPrecisionShowcaseProps> = (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-base sm:text-lg font-black text-white">
-                        Physical Plant Approval Queue &amp; QR Gate Pass
+                        Physical Plant Approval Queue &amp; Entry Permit
                       </h3>
                       <p className="text-xs text-slate-400">
-                        Toggle decision state below to preview instant QR permit generation.
+                        Toggle decision state below to preview instant digital permit issuance.
                       </p>
                     </div>
                     <button
@@ -534,7 +534,7 @@ export const CampusPrecisionShowcase: React.FC<CampusPrecisionShowcaseProps> = (
                       onClick={() => setIsPassApproved((prev) => !prev)}
                       className="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white cursor-pointer transition-colors"
                     >
-                      {isPassApproved ? 'Reset to Pending Review' : 'Approve & Issue QR Pass'}
+                      {isPassApproved ? 'Reset to Pending Review' : 'Approve & Issue Permit'}
                     </button>
                   </div>
 
@@ -582,13 +582,13 @@ export const CampusPrecisionShowcase: React.FC<CampusPrecisionShowcaseProps> = (
                       </div>
                     </div>
 
-                    {/* Digital QR Gate Pass Preview Card */}
+                    {/* Digital Entry Permit Preview Card */}
                     <div className="md:col-span-5 p-5 rounded-2xl bg-white text-[#0B1528] flex flex-col justify-between gap-3 shadow-lg">
                       <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
                         <div className="flex items-center gap-1.5">
-                          <QrCode className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
+                          <FileCheck2 className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
                           <span className="text-[11px] font-black uppercase tracking-wider">
-                            QR Gate Pass
+                            Digital Entry Permit
                           </span>
                         </div>
                         <span
@@ -602,27 +602,20 @@ export const CampusPrecisionShowcase: React.FC<CampusPrecisionShowcaseProps> = (
 
                       <div className="flex items-center justify-center py-2">
                         {isPassApproved ? (
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <svg
-                              viewBox="0 0 64 64"
-                              className="w-20 h-20 text-[#0B1528]"
-                              aria-label="Sample digital QR gate pass code"
-                            >
-                              <rect x="4" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="4" />
-                              <rect x="10" y="10" width="6" height="6" fill="#0077C8" />
-                              <rect x="42" y="4" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="4" />
-                              <rect x="48" y="10" width="6" height="6" fill="#0077C8" />
-                              <rect x="4" y="42" width="18" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="4" />
-                              <rect x="10" y="48" width="6" height="6" fill="#0077C8" />
-                              <path
-                                d="M28 6h6v6h-6zm0 12h10v6H28zm-22 10h8v6H6zm14 0h10v8H20zm16 0h12v6H36zm16 0h8v8h-8zM28 40h8v8h-8zm12 4h8v6h-8zm12-2h8v8h-8zm-18 12h10v6H34zm14 0h12v6H48z"
-                                fill="currentColor"
-                              />
-                            </svg>
+                          <div className="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                              Verified Permit Code
+                            </span>
+                            <p className="font-mono text-sm font-black text-[#0B1528] tracking-wide">
+                              PERMIT-2026-SS048
+                            </p>
+                            <p className="text-[10px] text-slate-500">
+                              Approved for venue check-in (QR gate pass: Planned)
+                            </p>
                           </div>
                         ) : (
                           <div className="h-24 flex items-center justify-center text-center px-3 text-xs font-semibold text-slate-500">
-                            Approve the request on the left to generate a custodian QR permit.
+                            Approve the request on the left to issue a digital permit reference.
                           </div>
                         )}
                       </div>

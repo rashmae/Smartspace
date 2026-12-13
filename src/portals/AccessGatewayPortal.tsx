@@ -227,7 +227,7 @@ export const AccessGatewayPortal: React.FC = () => {
 
                   <div className="p-7 sm:p-8 space-y-5">
                     <p className="text-sm text-slate-600 leading-relaxed">
-                      Discover campus facilities, verify open timelines, submit reservation requests, and track QR permits.
+                      Discover campus facilities, verify open timelines, submit reservation requests, and track entry permits.
                     </p>
 
                     <div className="border-t border-slate-100 pt-4 text-xs text-slate-600 space-y-1">
@@ -248,7 +248,7 @@ export const AccessGatewayPortal: React.FC = () => {
                       </li>
                       <li className="flex items-center gap-2.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-                        <span>Official QR code gate entry permits</span>
+                        <span>Official digital facility entry permits</span>
                       </li>
                     </ul>
                   </div>

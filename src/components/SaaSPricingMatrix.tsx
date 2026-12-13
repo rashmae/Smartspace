@@ -182,7 +182,7 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
           <div className="space-y-1">
             <div className="flex items-center flex-wrap gap-1.5 text-xs tabular-nums">
               <span className={isDarkCard ? 'text-slate-200 font-medium' : 'text-slate-700 font-medium'}>
-                Billed {formatPHP(plan.annualPrice)}/yr
+                Planned rate · Billed {formatPHP(plan.annualPrice)}/yr
               </span>
               <span aria-hidden="true" className={isDarkCard ? 'text-white/30' : 'text-slate-300'}>
                 ·
@@ -216,7 +216,7 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
         ) : (
           <div className="space-y-1">
             <p className={`text-xs font-medium ${isDarkCard ? 'text-[#FDE68A]' : 'text-amber-800'}`}>
-              Planned monthly rate · Pilot active
+              Planned rate · Free 60-day pilot available
             </p>
             {plan.effectiveRatePerFacility && (
               <p
@@ -237,7 +237,7 @@ const PlanPriceDisplay: React.FC<PlanPriceDisplayProps> = ({
 export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = true }) => {
   const { navigate } = useRouter();
   const shouldReduceMotion = !!useReducedMotion();
-  const [billing, setBilling] = useState<BillingInterval>('annual');
+  const [billing, setBilling] = useState<BillingInterval>('monthly');
   const [showPilotExclusions, setShowPilotExclusions] = useState<boolean>(false);
   const [compareCategory, setCompareCategory] = useState<string>('all');
   const [mobileTableOpen, setMobileTableOpen] = useState<boolean>(true);
@@ -381,7 +381,7 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
             </span>
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-            Planned Philippine Peso tiers designed for colleges and multi-campus university systems. Billing is not open yet—start with a zero-cost 60-day evaluation window.
+            Planned monthly rates (Basic ₱1,500, Professional ₱3,000, Enterprise ₱6,000) designed for colleges and multi-campus university systems. Billing is not open yet—start with a free 60-day pilot.
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600 pt-1">
             <span className="font-medium text-amber-800">
@@ -827,12 +827,12 @@ export const SaaSPricingMatrix: React.FC<SaaSPricingMatrixProps> = ({ showFaq = 
                       <div className="text-xs font-bold tracking-tight">{plan.name}</div>
                       <div className="text-[11px] font-medium text-slate-500 tabular-nums">
                         {plan.monthlyPrice === 0
-                          ? `${formatPHP(0)} · 60 days`
+                          ? `${formatPHP(0)} · 60-day pilot`
                           : `${formatPHP(
                               billing === 'annual'
                                 ? plan.annualMonthlyEquivalent
                                 : plan.monthlyPrice
-                            )} / mo`}
+                            )} / mo · Planned`}
                       </div>
                     </div>
                   </th>

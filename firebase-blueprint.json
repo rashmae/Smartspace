@@ -76,6 +76,7 @@
         "requesterEmail": { "type": "string", "format": "email", "maxLength": 150 },
         "organization": { "type": "string", "maxLength": 200 },
         "notes": { "type": "string", "maxLength": 1000 },
+        "attachments": { "type": "array", "description": "Optional supporting documents stored in Firebase Storage (PDF, JPG, PNG, max 5 MB each, max 3 files)" },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
         "createdAt": { "type": "string", "maxLength": 50 },
         "reviewedAt": { "type": "string", "maxLength": 50 },
@@ -103,6 +104,24 @@
         "status": { "type": "string", "enum": ["approved"] }
       },
       "required": ["id", "facilityId", "institutionId", "date", "startTime", "endTime", "status"]
+    },
+    "FacilityTimeSlotLock": {
+      "title": "FacilityTimeSlotLock",
+      "description": "Deterministic 15-minute time-slot lock record written inside a Firestore transaction on booking approval to prevent concurrent double booking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "institutionId": { "type": "string", "maxLength": 128 },
+        "facilityId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 30 },
+        "slotIndex": { "type": "number" },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "lockedAt": { "type": "string", "maxLength": 50 },
+        "lockedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "institutionId", "facilityId", "date", "slotIndex", "bookingId", "startTime", "endTime", "lockedAt", "lockedByUid"]
     },
     "InstitutionalRegistration": {
       "title": "InstitutionalRegistration",
@@ -329,6 +348,10 @@
     "/facilityBusySlots/{slotId}": {
       "schema": "FacilityBusySlot",
       "description": "Anonymized approved availability windows with zero requester PII"
+    },
+    "/facilityTimeSlotLocks/{lockId}": {
+      "schema": "FacilityTimeSlotLock",
+      "description": "Deterministic 15-minute mutual-exclusion lock records created atomically during booking approval transactions"
     },
     "/institutionalRegistrations/{registrationId}": {
       "schema": "InstitutionalRegistration",

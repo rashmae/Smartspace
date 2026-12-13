@@ -5,7 +5,7 @@ import {
   Sparkles,
   ShieldCheck,
   Clock,
-  QrCode,
+  FileCheck2,
   CalendarCheck,
   ArrowRight,
   MessageSquarePlus,
@@ -28,10 +28,10 @@ export const SocialProofSection: React.FC = () => {
         'Replaces paper routing slips with structured approval status tracking and decision notes.',
     },
     {
-      icon: <QrCode className="w-5 h-5 text-amber-300" />,
-      title: 'Digital QR Gate Passes',
+      icon: <FileCheck2 className="w-5 h-5 text-amber-300" />,
+      title: 'Digital Facility Permits',
       description:
-        'Issues scannable digital booking references so venue custodians can check approved entry details.',
+        'Issues tracked digital permit references so venue custodians can check approved entry details (QR gate passes planned).',
     },
     {
       icon: <ShieldCheck className="w-5 h-5 text-purple-300" />,

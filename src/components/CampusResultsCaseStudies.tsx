@@ -65,8 +65,8 @@ const WORKFLOW_PREVIEWS: WorkflowPreviewCard[] = [
       label: 'Department and custodian approval queue',
     },
     stat2: {
-      value: 'QR Pass',
-      label: 'Scannable digital booking reference',
+      value: 'Permit Ref',
+      label: 'Tracked digital booking permit',
     },
     photoUrl: computingLabImg,
     photoAlt: 'Illustrative university computer laboratory workstations',

@@ -1601,10 +1601,10 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Bot className="w-5 h-5 text-indigo-600" />
-                <span>Automation &amp; Email Alerts</span>
+                <span>AI Triage &amp; Coordinator Follow-Up</span>
               </h2>
               <p className="text-xs text-slate-500">
-                Manage automated workflows, review items waiting for approval, and check email delivery status.
+                Manage Gemini workflow drafts, review items waiting for sign-off, and track coordinator follow-up notes (no automated emails are sent in this pilot).
               </p>
             </div>
 
@@ -1659,7 +1659,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   <span>Human-in-the-Loop Governance Queue</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Actions paused for Super Admin review prior to SLA agreement generation or automated tenant provisioning.
+                  Actions paused for Super Admin review prior to manual coordinator follow-up.
                 </p>
               </div>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
@@ -1718,7 +1718,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Approve & Dispatch</span>
+                          <span>Approve Draft</span>
                         </button>
                       </div>
                     </div>
@@ -1735,7 +1735,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   <Activity className="w-5 h-5 text-indigo-600" />
                   <span>Agent Task Execution Queue</span>
                 </h3>
-                <p className="text-xs text-slate-500">Autonomous categorization, permit QR compiles, and notification flows</p>
+                <p className="text-xs text-slate-500">AI categorization, permit reference summaries, and draft generation flows</p>
               </div>
               <span className="text-xs text-slate-500 font-medium">
                 {aiAutomationJobs.length} Tasks Recorded
@@ -1784,7 +1784,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
                   {/* Execution Logs */}
                   <div className="pt-2 border-t border-slate-200/70 space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Autonomous Trace & Verification Logs:
+                      Execution Trace &amp; Verification Logs:
                     </span>
                     <div className="flex flex-wrap gap-2 text-[10px] font-mono text-slate-600">
                       {job.executionLogs.map((log, idx) => (
@@ -1799,83 +1799,81 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({
             </div>
           </div>
 
-          {/* Automated Email Delivery Audit Log */}
+          {/* Coordinator Follow-Up & Draft Queue (No Automated Outbound Email) */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <Send className="w-5 h-5 text-indigo-600" />
-                  <span>Super Admin Email Dispatch & Delivery Audit</span>
+                  <span>Coordinator Follow-Up &amp; Draft Queue</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Automated alert routing to provisioned Super Admins (BCC recipient addresses protected).
+                  Prepared triage drafts for manual team follow-up. Automated outbound emails are not sent in this pilot—use your campus email client to send replies.
                 </p>
               </div>
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                Delivery Audit Log
+              <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+                Manual Email Only
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                    <th className="py-2.5 px-3">Subject & Payload</th>
-                    <th className="py-2.5 px-3">Inquiry Type</th>
-                    <th className="py-2.5 px-3">Recipients & Privacy</th>
-                    <th className="py-2.5 px-3">Time</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {emailDeliveryRecords.map((del) => (
-                    <tr key={del.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-3 font-semibold text-slate-900 max-w-xs truncate">
-                        {del.subject}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[10px] border border-indigo-200">
-                          {del.inquiryType || 'General'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-slate-600">
-                        <span className="font-medium">
-                          {del.recipientCount} Provisioned Super Admins
-                        </span>
-                        <span className="block text-[10px] text-emerald-600 font-medium">
-                          ✓ Private BCC Protected
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
-                        {del.formattedTime} ({formatDateTime12Hour(del.timestamp).split(',')[0]})
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          del.status === 'delivered'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : del.status === 'queued'
-                            ? 'bg-amber-100 text-amber-800'
-                            : del.status === 'sending'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {del.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => retryEmailDelivery(del.id)}
-                          className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[10px] transition-colors cursor-pointer"
-                        >
-                          Resend Alert
-                        </button>
-                      </td>
+            {emailDeliveryRecords.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500 italic bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                No follow-up drafts logged yet. When demo inquiries are triaged, draft follow-up items appear here for manual coordinator review.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                      <th className="py-2.5 px-3">Subject &amp; Draft Note</th>
+                      <th className="py-2.5 px-3">Inquiry Type</th>
+                      <th className="py-2.5 px-3">Target Reviewers</th>
+                      <th className="py-2.5 px-3">Logged</th>
+                      <th className="py-2.5 px-3">Draft Status</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {emailDeliveryRecords.map((del) => (
+                      <tr key={del.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3 px-3 font-semibold text-slate-900 max-w-xs truncate">
+                          {del.subject}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[10px] border border-indigo-200">
+                            {del.inquiryType || 'General'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-slate-600">
+                          <span className="font-medium">
+                            {del.recipientCount} Provisioned Super Admins
+                          </span>
+                          <span className="block text-[10px] text-slate-500 font-medium">
+                            Local queue · manual follow-up
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
+                          {del.formattedTime} ({formatDateTime12Hour(del.timestamp).split(',')[0]})
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                            {del.status === 'delivered' ? 'Legacy Draft' : 'Draft Ready'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => retryEmailDelivery(del.id)}
+                            className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[10px] transition-colors cursor-pointer"
+                          >
+                            Mark for Manual Send
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

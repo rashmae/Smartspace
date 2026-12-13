@@ -8,12 +8,14 @@ import {
   query,
   where,
   limit,
+  runTransaction,
 } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from './firebase';
 import {
   Institution,
   Facility,
   FacilityBusySlot,
+  FacilityTimeSlotLock,
   BookingRequest,
   InstitutionalRegistrationRequest,
   InstitutionalDemoRequest,
@@ -43,6 +45,7 @@ const COLLECTIONS = {
   FACILITIES: 'facilities',
   BOOKINGS: 'bookings',
   BUSY_SLOTS: 'facilityBusySlots',
+  TIME_SLOT_LOCKS: 'facilityTimeSlotLocks',
   FACILITY_HANDLERS: 'facilityHandlers',
   FACILITY_ASSIGNMENTS: 'facilityAssignments',
   FACILITY_PERMISSIONS: 'facilityPermissions',
@@ -386,6 +389,273 @@ export async function getBookingsFromCloud(options?: {
   }
 }
 
+const SLOT_BUCKET_MINUTES = 15;
+
+export function parseTimeToMinutes24(timeStr: string): number {
+  const trimmed = (timeStr || '').trim();
+  const amPmMatch = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (amPmMatch) {
+    let h = parseInt(amPmMatch[1], 10);
+    const m = parseInt(amPmMatch[2], 10);
+    const isPm = amPmMatch[3].toUpperCase() === 'PM';
+    if (h === 12) h = isPm ? 12 : 0;
+    else if (isPm) h += 12;
+    return h * 60 + m;
+  }
+  const parts = trimmed.split(':');
+  const hours = parseInt(parts[0] || '0', 10);
+  const minutes = parseInt(parts[1] || '0', 10);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return -1;
+  return hours * 60 + minutes;
+}
+
+export function computeTimeSlotIndices(startTime: string, endTime: string): number[] {
+  const startMin = parseTimeToMinutes24(startTime);
+  const endMin = parseTimeToMinutes24(endTime);
+  if (startMin < 0 || endMin <= startMin || endMin > 24 * 60) return [];
+  const firstSlot = Math.max(0, Math.floor(startMin / SLOT_BUCKET_MINUTES));
+  const lastSlot = Math.min(95, Math.floor((endMin - 1) / SLOT_BUCKET_MINUTES));
+  const indices: number[] = [];
+  for (let idx = firstSlot; idx <= lastSlot; idx += 1) {
+    indices.push(idx);
+  }
+  return indices;
+}
+
+export function buildTimeSlotLockId(facilityId: string, date: string, slotIndex: number): string {
+  const padded = slotIndex < 10 ? `0${slotIndex}` : `${slotIndex}`;
+  return `${facilityId}__${date}__${padded}`;
+}
+
+export async function approveBookingAtomicallyInCloud(params: {
+  bookingId: string;
+  reviewedBy: string;
+  permitReference: string;
+  reviewedAt: string;
+  existingApprovedSlots?: FacilityBusySlot[];
+}): Promise<{
+  success: boolean;
+  booking?: BookingRequest;
+  busySlot?: FacilityBusySlot;
+  conflictError?: string;
+  error?: string;
+}> {
+  const user = getVerifiedAuthUser();
+  if (!user) {
+    return {
+      success: false,
+      error: 'Verified Firebase sign-in is required to approve bookings in Firestore.',
+    };
+  }
+
+  const bookingRef = doc(db, COLLECTIONS.BOOKINGS, params.bookingId);
+
+  try {
+    const result = await runTransaction(db, async (tx) => {
+      const bookingSnap = await tx.get(bookingRef);
+      if (!bookingSnap.exists()) {
+        throw new Error('BOOKING_NOT_FOUND');
+      }
+
+      const currentBooking = bookingSnap.data() as BookingRequest;
+      if (currentBooking.status !== 'pending') {
+        throw new Error(`STATUS_ALREADY_PROCESSED:${currentBooking.status}`);
+      }
+
+      const slotIndices = computeTimeSlotIndices(currentBooking.startTime, currentBooking.endTime);
+      if (slotIndices.length === 0) {
+        throw new Error('INVALID_TIME_RANGE');
+      }
+
+      const targetStart = parseTimeToMinutes24(currentBooking.startTime);
+      const targetEnd = parseTimeToMinutes24(currentBooking.endTime);
+
+      const lockRefs = slotIndices.map((idx) =>
+        doc(
+          db,
+          COLLECTIONS.TIME_SLOT_LOCKS,
+          buildTimeSlotLockId(currentBooking.facilityId, currentBooking.date, idx)
+        )
+      );
+
+      const overlappingBusyIds = Array.from(
+        new Set(
+          (params.existingApprovedSlots || [])
+            .filter(
+              (s) =>
+                s.id !== currentBooking.id &&
+                s.status === 'approved' &&
+                s.facilityId === currentBooking.facilityId &&
+                s.date === currentBooking.date &&
+                targetStart < parseTimeToMinutes24(s.endTime) &&
+                targetEnd > parseTimeToMinutes24(s.startTime)
+            )
+            .map((s) => s.id)
+        )
+      ).slice(0, 10);
+
+      const legacyBusyRefs = overlappingBusyIds.map((id) =>
+        doc(db, COLLECTIONS.BUSY_SLOTS, id)
+      );
+
+      const [lockSnaps, legacyBusySnaps] = await Promise.all([
+        Promise.all(lockRefs.map((ref) => tx.get(ref))),
+        Promise.all(legacyBusyRefs.map((ref) => tx.get(ref))),
+      ]);
+
+      for (const lockSnap of lockSnaps) {
+        if (lockSnap.exists()) {
+          const lockData = lockSnap.data() as FacilityTimeSlotLock;
+          if (lockData.bookingId !== currentBooking.id) {
+            throw new Error('CONCURRENT_SLOT_CONFLICT');
+          }
+        }
+      }
+
+      for (const busySnap of legacyBusySnaps) {
+        if (busySnap.exists()) {
+          const busyData = busySnap.data() as FacilityBusySlot;
+          if (busyData.status === 'approved') {
+            throw new Error('CONCURRENT_SLOT_CONFLICT');
+          }
+        }
+      }
+
+      const busySlot: FacilityBusySlot = {
+        id: currentBooking.id,
+        facilityId: currentBooking.facilityId,
+        institutionId: currentBooking.institutionId,
+        date: currentBooking.date,
+        startTime: currentBooking.startTime,
+        endTime: currentBooking.endTime,
+        status: 'approved',
+      };
+
+      tx.set(doc(db, COLLECTIONS.BUSY_SLOTS, currentBooking.id), sanitizeForFirestore(busySlot));
+
+      slotIndices.forEach((slotIdx, i) => {
+        const lockDoc: FacilityTimeSlotLock = {
+          id: lockRefs[i].id,
+          institutionId: currentBooking.institutionId,
+          facilityId: currentBooking.facilityId,
+          date: currentBooking.date,
+          slotIndex: slotIdx,
+          bookingId: currentBooking.id,
+          startTime: currentBooking.startTime,
+          endTime: currentBooking.endTime,
+          lockedAt: params.reviewedAt,
+          lockedByUid: user.uid,
+        };
+        tx.set(lockRefs[i], sanitizeForFirestore(lockDoc));
+      });
+
+      tx.update(bookingRef, {
+        status: 'approved',
+        reviewedAt: params.reviewedAt,
+        reviewedBy: params.reviewedBy,
+        permitReference: params.permitReference,
+      });
+
+      const updatedBooking: BookingRequest = {
+        ...currentBooking,
+        status: 'approved',
+        reviewedAt: params.reviewedAt,
+        reviewedBy: params.reviewedBy,
+        permitReference: params.permitReference,
+        rejectionReason: undefined,
+      };
+
+      return { updatedBooking, busySlot };
+    });
+
+    return {
+      success: true,
+      booking: result.updatedBooking,
+      busySlot: result.busySlot,
+    };
+  } catch (err: unknown) {
+    const rawMsg = err instanceof Error ? err.message : String(err || '');
+    if (rawMsg.includes('CONCURRENT_SLOT_CONFLICT')) {
+      return {
+        success: false,
+        conflictError:
+          'Double-booking prevented: another administrator already approved an overlapping reservation for this time slot.',
+      };
+    }
+    if (rawMsg.startsWith('STATUS_ALREADY_PROCESSED:')) {
+      const currentStatus = rawMsg.split(':')[1] || 'processed';
+      return {
+        success: false,
+        conflictError: `This booking request was already ${currentStatus} by another reviewer.`,
+      };
+    }
+    if (rawMsg.includes('BOOKING_NOT_FOUND')) {
+      return {
+        success: false,
+        error: 'Booking record not found in Firestore (it may have been cancelled by the requester).',
+      };
+    }
+    if (rawMsg.includes('INVALID_TIME_RANGE')) {
+      return {
+        success: false,
+        error: 'Booking has an invalid start/end time range.',
+      };
+    }
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (code === 'permission-denied') {
+      return {
+        success: false,
+        error:
+          'Permission denied while locking this time slot. Verify your facility handler authority and deployed Firestore rules.',
+      };
+    }
+    if (code === 'aborted' || code === 'failed-precondition') {
+      return {
+        success: false,
+        conflictError:
+          'Concurrent approval conflict detected on this time slot. Please refresh and verify availability.',
+      };
+    }
+    return {
+      success: false,
+      error: rawMsg || 'Could not complete transactional booking approval.',
+    };
+  }
+}
+
+export async function releaseBookingLocksInCloud(booking: {
+  id: string;
+  facilityId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}): Promise<void> {
+  const user = getVerifiedAuthUser();
+  if (!user) return;
+  const slotIndices = computeTimeSlotIndices(booking.startTime, booking.endTime);
+  const busyRef = doc(db, COLLECTIONS.BUSY_SLOTS, booking.id);
+  const lockRefs = slotIndices.map((idx) =>
+    doc(db, COLLECTIONS.TIME_SLOT_LOCKS, buildTimeSlotLockId(booking.facilityId, booking.date, idx))
+  );
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const lockSnaps = await Promise.all(lockRefs.map((ref) => tx.get(ref)));
+      tx.delete(busyRef);
+      lockSnaps.forEach((snap, idx) => {
+        if (snap.exists() && (snap.data() as FacilityTimeSlotLock).bookingId === booking.id) {
+          tx.delete(lockRefs[idx]);
+        }
+      });
+    });
+  } catch {
+    await deleteDoc(busyRef).catch(() => {});
+  }
+}
+
 export async function saveBookingToCloud(booking: BookingRequest): Promise<void> {
   const user = getVerifiedAuthUser();
   if (!user) return;
@@ -398,33 +668,28 @@ export async function saveBookingToCloud(booking: BookingRequest): Promise<void>
     });
     await setDoc(doc(db, COLLECTIONS.BOOKINGS, booking.id), payload, { merge: true });
 
-    // Sync non-PII anonymized approved availability slot
-    const busyRef = doc(db, COLLECTIONS.BUSY_SLOTS, booking.id);
-    if (booking.status === 'approved') {
-      const busySlot: FacilityBusySlot = {
-        id: booking.id,
-        facilityId: booking.facilityId,
-        institutionId: booking.institutionId,
-        date: booking.date,
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        status: 'approved',
-      };
-      await setDoc(busyRef, busySlot, { merge: true }).catch(() => {});
-    } else {
-      await deleteDoc(busyRef).catch(() => {});
+    // Sync non-PII anonymized approved availability slot (for non-approval saves; approvals use approveBookingAtomicallyInCloud)
+    if (booking.status === 'rejected') {
+      await releaseBookingLocksInCloud(booking).catch(() => {});
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
-export async function deleteBookingFromCloud(bookingId: string): Promise<void> {
+export async function deleteBookingFromCloud(
+  bookingId: string,
+  bookingMeta?: { facilityId: string; date: string; startTime: string; endTime: string }
+): Promise<void> {
   if (!getVerifiedAuthUser()) return;
   const path = `${COLLECTIONS.BOOKINGS}/${bookingId}`;
   try {
+    if (bookingMeta) {
+      await releaseBookingLocksInCloud({ id: bookingId, ...bookingMeta }).catch(() => {});
+    } else {
+      await deleteDoc(doc(db, COLLECTIONS.BUSY_SLOTS, bookingId)).catch(() => {});
+    }
     await deleteDoc(doc(db, COLLECTIONS.BOOKINGS, bookingId));
-    await deleteDoc(doc(db, COLLECTIONS.BUSY_SLOTS, bookingId)).catch(() => {});
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
@@ -1194,9 +1459,8 @@ export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: 
         return { seeded: false, count: existingInstitutions.size };
       }
 
-      const approvedBusySlots: FacilityBusySlot[] = INITIAL_BOOKINGS.filter(
-        (b) => b.status === 'approved'
-      ).map((b) => ({
+      const approvedBookings = INITIAL_BOOKINGS.filter((b) => b.status === 'approved');
+      const approvedBusySlots: FacilityBusySlot[] = approvedBookings.map((b) => ({
         id: b.id,
         facilityId: b.facilityId,
         institutionId: b.institutionId,
@@ -1205,6 +1469,29 @@ export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: 
         endTime: b.endTime,
         status: 'approved',
       }));
+
+      const seededTimeSlotLocks: FacilityTimeSlotLock[] = [];
+      const seededLockIds = new Set<string>();
+      for (const b of approvedBookings) {
+        const indices = computeTimeSlotIndices(b.startTime, b.endTime);
+        for (const idx of indices) {
+          const lockId = buildTimeSlotLockId(b.facilityId, b.date, idx);
+          if (seededLockIds.has(lockId)) continue;
+          seededLockIds.add(lockId);
+          seededTimeSlotLocks.push({
+            id: lockId,
+            institutionId: b.institutionId,
+            facilityId: b.facilityId,
+            date: b.date,
+            slotIndex: idx,
+            bookingId: b.id,
+            startTime: b.startTime,
+            endTime: b.endTime,
+            lockedAt: new Date().toISOString(),
+            lockedByUid: user.uid,
+          });
+        }
+      }
 
       const accessIndexMap = new Map<string, FacilityAccessIndex>();
       for (const a of INITIAL_FACILITY_ASSIGNMENTS) {
@@ -1235,6 +1522,9 @@ export async function seedFirestoreIfEmpty(): Promise<{ seeded: boolean; count: 
         ),
         ...approvedBusySlots.map((slot) =>
           setDoc(doc(db, COLLECTIONS.BUSY_SLOTS, slot.id), sanitizeForFirestore(slot))
+        ),
+        ...seededTimeSlotLocks.map((lock) =>
+          setDoc(doc(db, COLLECTIONS.TIME_SLOT_LOCKS, lock.id), sanitizeForFirestore(lock))
         ),
         ...INITIAL_FACILITY_HANDLERS.map((h) =>
           setDoc(doc(db, COLLECTIONS.FACILITY_HANDLERS, h.id), sanitizeForFirestore(h))

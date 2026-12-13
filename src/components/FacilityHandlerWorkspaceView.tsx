@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   UserPlus,
 } from 'lucide-react';
+import { BookingAttachmentsList } from './BookingAttachmentsList';
 
 interface WorkspaceVenueItem {
   facility: Facility;
@@ -32,6 +33,7 @@ export const FacilityHandlerWorkspaceView: React.FC = () => {
   const {
     currentUser,
     currentRole,
+    hasFacilityAuthority,
     currentInstitution,
     institutionFacilities,
     lockedFacilities,
@@ -274,7 +276,7 @@ export const FacilityHandlerWorkspaceView: React.FC = () => {
           facilityId: activeFacility.id,
           notes: approvalNotesInput.trim() || undefined,
         })
-      : approveBooking(approvingBooking.id);
+      : await approveBooking(approvingBooking.id);
 
     setIsSubmittingApproval(false);
     if (res.success) {
@@ -771,6 +773,22 @@ export const FacilityHandlerWorkspaceView: React.FC = () => {
                               <p className="text-xs bg-slate-50 p-2 rounded-lg text-slate-600 border border-slate-100">
                                 <em>Notes:</em> {req.notes}
                               </p>
+                            )}
+
+                            {req.attachments && req.attachments.length > 0 && (
+                              <BookingAttachmentsList
+                                attachments={req.attachments}
+                                canView={
+                                  isWorkspaceUnlocked ||
+                                  currentRole === 'super_admin' ||
+                                  hasFacilityAuthority(req.facilityId) ||
+                                  Boolean(
+                                    currentUser?.email &&
+                                      req.requesterEmail?.toLowerCase() ===
+                                        currentUser.email.toLowerCase()
+                                  )
+                                }
+                              />
                             )}
 
                             {/* Conflict Warning */}

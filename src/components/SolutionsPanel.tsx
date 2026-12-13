@@ -68,7 +68,7 @@ export const SolutionsPanel: React.FC<SolutionsPanelProps> = ({ onNavigate }) =>
     {
       label: '[Events & assemblies]',
       title: 'Auditoriums, gyms and open courts',
-      desc: 'Lock the slot, collect the adviser endorsement and issue the gate pass without a single paper slip.',
+      desc: 'Lock the slot, collect the adviser endorsement and issue a digital permit reference without a single paper slip.',
       image: FACILITY_IMAGES.auditorium,
     },
     {

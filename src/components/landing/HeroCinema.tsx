@@ -68,7 +68,7 @@ const HERO_SLIDES: HeroSlideSpec[] = [
     titleLineHeight: 0.95,
     captionTitle: 'Book with confidence',
     captionBody:
-      'A clear approval path and a QR gate pass, with conflicts caught before you request.',
+      'A clear approval path and a digital permit reference, with conflicts caught before you request.',
     litThumbSlot: 0, // top thumbnail
     thumbLabel: 'Show computing lab slide',
   },

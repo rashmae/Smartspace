@@ -45,7 +45,7 @@ interface CalendarEventCardProps {
   showInstitutionBadge?: boolean;
   hasConflictWarning?: boolean;
   canUpdate?: boolean;
-  onApprove?: (bookingId: string) => void;
+  onApprove?: (bookingId: string) => Promise<unknown> | void;
   onRequestReject?: (booking: BookingRequest) => void;
   onRequestCancel?: (booking: BookingRequest) => void;
   onRequestMove?: (booking: BookingRequest) => void;
@@ -98,6 +98,7 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
 
   const [isPinned, setIsPinned] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
   const [isDarkTheme, setIsDarkTheme] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; placement: 'right' | 'left' | 'bottom' }>({
     top: 0,
@@ -519,16 +520,22 @@ export const CalendarEventCard: React.FC<CalendarEventCardProps> = ({
                   {canAdminDecide && onApprove && (
                     <button
                       type="button"
-                      disabled={hasConflictWarning}
-                      onClick={() => {
-                        onApprove(booking.id);
-                        setIsPinned(false);
-                        setIsHovered(false);
+                      disabled={hasConflictWarning || isApproving}
+                      onClick={async () => {
+                        if (isApproving) return;
+                        setIsApproving(true);
+                        try {
+                          await onApprove(booking.id);
+                          setIsPinned(false);
+                          setIsHovered(false);
+                        } finally {
+                          setIsApproving(false);
+                        }
                       }}
                       className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg bg-[#0077C8] hover:bg-[#005F9E] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Approve
+                      {isApproving ? 'Approving...' : 'Approve'}
                     </button>
                   )}
 

@@ -69,7 +69,7 @@ export interface ReservationCalendarProps {
     updates: { date: string; startTime: string; endTime: string; facilityId?: string }
   ) => Promise<void> | void;
   onCancel?: (bookingId: string, reason?: string) => void;
-  onApprove?: (bookingId: string) => void;
+  onApprove?: (bookingId: string) => Promise<unknown> | void;
   onReject?: (bookingId: string, reason: string) => void;
   checkConflict?: (
     facilityId: string,

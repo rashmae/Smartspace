@@ -95,7 +95,7 @@ export const OpenGraphPreviewModal: React.FC<OpenGraphPreviewModalProps> = ({ is
                 </span>
                 <span className="flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
-                  Digital QR Gate Passes
+                  Digital Entry Permits
                 </span>
               </div>
               <span className="font-mono text-purple-300">{BUSINESS_CONFIG.canonicalHost}</span>

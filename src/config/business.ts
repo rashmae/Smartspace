@@ -27,33 +27,35 @@ export const BUSINESS_CONFIG = {
   defaultCity: 'Cebu City',
   language: 'en-PH',
 
-  // Public pricing policy (paid-plan prices removed during free pilot)
-  plannedPlansSummary: 'Paid plans are planned. Contact us.',
-  indicativePricingDisclaimer: 'Paid plans are planned. Contact us.',
+  // Public pricing policy (consistent planned PHP tiers + free 60-day pilot)
+  plannedPlansSummary:
+    'Free 60-day pilot (₱0, up to 2 shared venues). Planned rates: Basic ₱1,500/month, Professional ₱3,000/month, and Enterprise ₱6,000/month (not yet open for billing).',
+  indicativePricingDisclaimer:
+    'Planned rates only (Free 60-day pilot active; no online payments are collected yet): Basic ₱1,500/month, Professional ₱3,000/month, Enterprise ₱6,000/month.',
   indicativePlans: [
     {
       id: 'basic',
       name: 'Basic',
-      displayPrice: 'Paid plans are planned. Contact us.',
-      label: 'Paid plans are planned. Contact us.',
+      displayPrice: '₱1,500/month',
+      label: 'Planned rate: ₱1,500/month (after free 60-day pilot)',
       scopeSummary:
-        'Digital facility profiles, schedule availability viewing, and conflict-checked booking requests.',
+        'Digital facility profiles, live schedule availability, conflict detection, and core approval workflow for up to 10 shared venues.',
     },
     {
       id: 'professional',
       name: 'Professional',
-      displayPrice: 'Paid plans are planned. Contact us.',
-      label: 'Paid plans are planned. Contact us.',
+      displayPrice: '₱3,000/month',
+      label: 'Planned rate: ₱3,000/month (after free 60-day pilot)',
       scopeSummary:
-        'Multi-tier approval workflows, facility custodian verification, and utilization reporting.',
+        'Multi-tier approval workflows, facility custodian verification, immutable approval logs, QR gate passes (Planned), and utilization reporting for up to 30 shared venues.',
     },
     {
       id: 'enterprise',
       name: 'Enterprise',
-      displayPrice: 'Paid plans are planned. Contact us.',
-      label: 'Paid plans are planned. Contact us.',
+      displayPrice: '₱6,000/month',
+      label: 'Planned rate: ₱6,000/month (after free 60-day pilot)',
       scopeSummary:
-        'Multi-campus administration, reservation audit logs, QR gate-pass workflow support, and dedicated onboarding support.',
+        'Unlimited facilities, multi-campus administration, cross-university directory permissions, custom institutional policies, QR gate passes (Planned), and priority onboarding support.',
     },
   ] satisfies PlannedTierScope[],
 
@@ -101,7 +103,8 @@ export const BUSINESS_CONFIG = {
   // Billing, Refunds, Retention & Accessibility (Items 13-22)
   paymentMethods:
     'No payments are accepted during the free pilot. Payment methods will be published before any paid plan is offered.',
-  billingCycle: 'Paid plans are planned. Contact us.',
+  billingCycle:
+    'Free 60-day pilot (₱0) during campus evaluation. Planned commercial cycles: Monthly (Basic ₱1,500/mo, Professional ₱3,000/mo, Enterprise ₱6,000/mo) or Annual (10 months billed once a year, 2 months free).',
   refundEligibility:
     'Free pilot: nothing to refund. Future paid plans: refund requests within 14 days of the first payment, and for duplicate or wrongly charged amounts within 30 days.',
   partialMonthRefunds:

@@ -36,7 +36,7 @@ export const DEMO_INSTITUTIONS: Institution[] = [
     description: 'Premier state university in Central Visayas offering advanced technological education, research, and multi-campus venues.',
     timeZone: 'Asia/Manila (GMT+8)',
     brandColor: '#2563EB',
-    announcement: 'Welcome to CTU Main facility booking portal. Digital permits are now verified via QR scanners at campus gates.',
+    announcement: 'Welcome to CTU Main facility booking portal. Approved bookings receive an official digital permit reference for campus check-in.',
   },
   {
     id: 'usc-tc',
@@ -1542,7 +1542,7 @@ export const INITIAL_AI_WORKFLOWS: AIWorkflowDefinition[] = [
     id: 'wf-enterprise-concierge',
     name: 'SmartSpace Enterprise Concierge AI',
     description:
-      'Automated institutional onboarding agent for Cebu City higher-education leads (starting with CTU Main Campus): classifies tier & warmth, notifies Rash, Karl, Angel & Krisha, and drafts a 15-minute live pilot email.',
+      'Institutional onboarding triage assistant for Cebu City higher-education leads (starting with CTU Main Campus): classifies tier & warmth, prepares a coordinator note for Rash, Karl, Angel & Krisha, and drafts a 15-minute live pilot reply for manual review.',
     triggerType: 'demo_request',
     isActive: true,
     opalCompatibleVersion: 'opal-workflow-v1',
@@ -1558,7 +1558,7 @@ export const INITIAL_AI_WORKFLOWS: AIWorkflowDefinition[] = [
         title: 'Classify Tier, Lead Warmth & Internal Team Summary (Rash, Karl, Angel, Krisha)',
         model: 'gemini-4-hydrogen',
         systemInstruction:
-          'You are the SmartSpace Enterprise Concierge AI, an automated institutional onboarding agent for SmartSpace—a SaaS facility booking and management platform built for higher education institutions in Cebu City (starting with CTU Main Campus). Pricing Reference (Monthly Institutional Subscriptions): Basic Tier (₱3,000/mo) for essential digital facility profiles and conflict-checked booking for smaller colleges; Professional Tier (₱6,000/mo) for advanced administrative workflows, multi-tier approvals, and utilization reports; Enterprise Tier (₱10,000/mo) for full cross-campus governance, audit logs, QR gate pass integration, and priority support; Student Organizations & Faculty: ₱0 per-booking fee access under institutional license.',
+          'You are the SmartSpace Enterprise Concierge AI, an automated institutional onboarding agent for SmartSpace—a SaaS facility booking and management platform built for higher education institutions in Cebu City (starting with CTU Main Campus). Pricing Reference (Free 60-day pilot, then planned monthly institutional rates): Free Pilot (₱0 for 60 days, up to 2 shared venues); Basic Tier (₱1,500/mo planned rate) for essential digital facility profiles and conflict-checked booking for up to 10 shared venues; Professional Tier (₱3,000/mo planned rate) for advanced administrative workflows, multi-tier approvals, and utilization reports for up to 30 shared venues; Enterprise Tier (₱6,000/mo planned rate) for unlimited venues, cross-campus governance, audit logs, QR gate pass integration (Planned), and priority support; Student Organizations & Faculty: ₱0 per-booking fee access under institutional license.',
         promptTemplate: `Analyze the demo request below and return JSON with: recommendedTier, leadWarmth (Hot | Warm | Nurture), rationale, and internalTeamSummary (addressed to Rash, Karl, Angel, and Krisha highlighting lead warmth and recommended subscription tier):
 
 INPUT DATA PROVIDED BY USER:
@@ -1592,7 +1592,7 @@ Draft a polite, professional, and persuasive email response addressed to {{appli
   },
   {
     id: 'wf-demo-triage',
-    name: 'Institutional Demo Triage & SLA Drafter',
+    name: 'Institutional Demo Triage & Reply Drafter',
     description:
       'Chained 2-step Gemini workflow that classifies inbound university demo inquiries and drafts a personalized onboarding briefing.',
     triggerType: 'demo_request',
@@ -1675,8 +1675,8 @@ Draft a polite, professional, and persuasive email response addressed to {{appli
         title: 'Format Custodian Readiness Brief',
         model: 'gemini-4-hydrogen',
         systemInstruction:
-          'Convert incoming webhook event JSON into a short 2-line alert for campus facility custodians and Super Admins.',
-        promptTemplate: 'Summarize this external webhook payload into an actionable dispatch alert:\n\n{{input}}',
+          'Convert incoming webhook event JSON into a short 2-line review brief for campus facility custodians and Super Admins.',
+        promptTemplate: 'Summarize this external webhook payload into an actionable coordinator review note:\n\n{{input}}',
         outputFormat: 'text',
       },
     ],
@@ -1691,16 +1691,16 @@ export const INITIAL_AI_AUTOMATION_JOBS: AIAutomationJob[] = [
     title: 'University of the Visayas — Enterprise Concierge Triage',
     relatedEntityId: 'demo-uv-cebu',
     aiCategory: 'Enterprise Onboarding',
-    recommendedTier: 'Enterprise Tier (₱10,000/mo)',
+    recommendedTier: 'Enterprise Tier (₱6,000/mo, planned rate)',
     leadWarmth: 'Hot',
     aiSummary:
-      'Team Alert (Rash, Karl, Angel, Krisha): Hot lead — University of the Visayas (25–50 spaces across 3 Cebu campuses). Recommended: Enterprise Tier (₱10,000/mo) for full cross-campus governance, audit logs, and QR gate pass integration.',
+      'Coordinator Note (Rash, Karl, Angel, Krisha): Hot lead — University of the Visayas (25–50 spaces across 3 Cebu campuses). Recommended: Free 60-day pilot first, then Enterprise Tier (₱6,000/mo planned rate) for full cross-campus governance, audit logs, and QR gate pass integration (Planned).',
     aiDraftContent:
-      'Dear Atty. Yabao, thank you for your interest in SmartSpace for the University of the Visayas. Given your multi-campus footprint, our Enterprise Tier (₱10,000/mo) delivers full cross-campus governance, custodian PIN approvals, audit logs, and QR gate pass integration—with ₱0 per-booking access for recognized student organizations and faculty. Would you be open to a 15-minute live pilot walkthrough this week?',
+      'Dear Atty. Yabao, thank you for your interest in SmartSpace for the University of the Visayas. Every institution starts on a free 60-day pilot, and given your multi-campus footprint, our planned Enterprise Tier (₱6,000/mo) delivers full cross-campus governance, custodian PIN approvals, audit logs, and QR gate pass integration (Planned)—with ₱0 per-booking access for recognized student organizations and faculty. Would you be open to a 15-minute live pilot walkthrough this week?',
     suggestedSuperAdmin: 'Rash, Karl, Angel & Krisha',
     executionLogs: [
       'trigger:demo_request_created',
-      'gemini-4-hydrogen:concierge(Enterprise Tier ₱10,000/mo | Hot)',
+      'gemini-4-hydrogen:concierge(Enterprise Tier ₱6,000/mo planned | Hot)',
       'gate:requires_human_approval',
     ],
     retryCount: 0,
@@ -1728,33 +1728,4 @@ export const INITIAL_AI_AUTOMATION_JOBS: AIAutomationJob[] = [
   },
 ];
 
-export const INITIAL_EMAIL_DELIVERY_RECORDS: EmailDeliveryRecord[] = [
-  {
-    id: 'eml-001',
-    jobId: 'ai-job-uv-demo',
-    subject: '[SmartSpace Demo Lead] University of the Visayas (Enterprise Onboarding)',
-    inquiryType: 'Enterprise Onboarding',
-    recipientCount: 5,
-    status: 'delivered',
-    timestamp: '2026-10-29T14:22:00Z',
-    formattedTime: '2:22 PM',
-    provider: 'SmartSpace Cloud Dispatcher',
-    idempotencyKey: 'idem_uv_demo_1029',
-    retryAttempt: 0,
-    isPrivateBcc: true,
-  },
-  {
-    id: 'eml-002',
-    jobId: 'ai-job-ctu-brief',
-    subject: '[SmartSpace Ops] Weekly Venue Contention & Handler Digest — CTU Main',
-    inquiryType: 'Operations Brief',
-    recipientCount: 5,
-    status: 'delivered',
-    timestamp: '2026-10-30T08:16:00Z',
-    formattedTime: '8:16 AM',
-    provider: 'SmartSpace Cloud Dispatcher',
-    idempotencyKey: 'idem_ctu_digest_1030',
-    retryAttempt: 0,
-    isPrivateBcc: true,
-  },
-];
+export const INITIAL_EMAIL_DELIVERY_RECORDS: EmailDeliveryRecord[] = [];

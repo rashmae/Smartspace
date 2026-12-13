@@ -7,7 +7,7 @@ import {
   Building2, 
   ShieldCheck, 
   CheckCircle2, 
-  QrCode, 
+  FileCheck2, 
 } from 'lucide-react';
 import SmartSpaceLogo from './SmartSpaceLogo';
 
@@ -150,7 +150,7 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
             </div>
             <h3 className="font-bold text-slate-900 text-sm">3. Platform Super Admin</h3>
             <p className="text-slate-600 leading-relaxed">
-              SmartSpace operations team provisions new university tenants, validates official credentials, configures SLAs, and monitors multi-campus uptime.
+              SmartSpace operations team provisions new university tenants, validates official onboarding registrations, and sets global booking rules.
             </p>
             <div className="pt-2 text-[11px] font-semibold text-purple-800">
               Access: Tenant Registry, Registration Verifier
@@ -160,23 +160,23 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
       ),
     },
     {
-      title: 'Verifiable QR Permits & Campus Security',
-      subtitle: 'Eliminating fraudulent or unauthorized use of campus venues at gate entry',
+      title: 'Digital Entry Permits & Campus Verification',
+      subtitle: 'Tracking authorized bookings at campus entrances with verified permit references',
       tag: 'Physical Verification',
       badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
       render: () => (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <div className="md:col-span-7 space-y-4">
             <h3 className="font-bold text-slate-900 text-base">
-              Digital Passes with Dynamic Cryptographic Hash
+              Digital Permits Linked to Institutional Records
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Every approved reservation generates a unique QR code linked directly to the institutional database. Security guards scan the code on any standard mobile phone to immediately verify:
+              Every approved reservation issues a unique permit reference linked directly to the institutional booking record (scannable QR gate passes are planned) so staff can verify:
             </p>
             <ul className="space-y-2 text-xs text-slate-700">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                <span>Authorized requester name &amp; validated student ID number</span>
+                <span>Authorized requester name &amp; organization details</span>
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
@@ -184,19 +184,19 @@ export const ExecutiveDeckModal: React.FC<ExecutiveDeckModalProps> = ({ isOpen, 
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700" aria-hidden="true" />
-                <span>Sign-off identity of approving physical plant engineer</span>
+                <span>Sign-off identity of the approving facility administrator</span>
               </li>
             </ul>
           </div>
           <div className="md:col-span-5 bg-purple-50 p-6 rounded-2xl border border-purple-200 flex flex-col items-center text-center space-y-3">
-            <div className="w-28 h-28 bg-white p-3 rounded-2xl border border-purple-200 shadow-md flex items-center justify-center">
-              <QrCode className="w-24 h-24 text-slate-900" aria-hidden="true" />
+            <div className="w-24 h-24 bg-white p-3 rounded-2xl border border-purple-200 shadow-md flex items-center justify-center">
+              <FileCheck2 className="w-14 h-14 text-purple-700" aria-hidden="true" />
             </div>
             <span className="text-[10px] font-mono font-bold text-purple-800">
               VERIFIED-PERMIT-#SS-9821
             </span>
             <p className="text-[11px] text-purple-900">
-              Instant mobile check-in without physical paper or printed signature slips.
+              Digital permit reference check-in without physical paper slips (QR gate pass scanning planned).
             </p>
           </div>
         </div>

@@ -5,7 +5,7 @@ import {
   CheckCircle2, 
   AlertTriangle, 
   Clock, 
-  QrCode, 
+  FileCheck2, 
   Copy, 
   ExternalLink, 
   Laptop, 
@@ -43,7 +43,7 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
   const templates: EmailTemplate[] = [
     {
       id: 'approved-permit',
-      name: 'Approved Permit & QR Pass',
+      name: 'Approved Permit Reference',
       subject: '[SmartSpace] Illustrative Booking Approved: Lecture Room A (Permit #SS-SAMPLE-9821)',
       recipient: 'requester@university.edu.ph',
       badge: 'Permit Issuance',
@@ -99,18 +99,18 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
               </div>
             </div>
 
-            {/* QR Pass Verification Badge */}
+            {/* Permit Verification Badge */}
             <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <div className="w-24 h-24 bg-white p-2 rounded-xl border border-purple-200 shadow-xs flex items-center justify-center shrink-0">
-                <QrCode className="w-20 h-20 text-slate-900" />
+              <div className="w-20 h-20 bg-white p-2 rounded-xl border border-purple-200 shadow-xs flex items-center justify-center shrink-0">
+                <FileCheck2 className="w-12 h-12 text-purple-700" />
               </div>
               <div className="space-y-1">
                 <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 bg-purple-100 px-2 py-0.5 rounded">
-                  Campus Gate Entry Pass
+                  Campus Entry Permit Reference
                 </span>
-                <h4 className="font-black text-slate-900 text-sm">Present this QR code to Guard on Duty</h4>
+                <h4 className="font-black text-slate-900 text-sm">Present Permit #SS-CTU-9821-VERIFIED at Check-In</h4>
                 <p className="text-[11px] text-purple-900/80 leading-relaxed">
-                  Campus security and building custodians scan this code to confirm approved entry time and authorized room key turnover.
+                  Campus security and building custodians verify this reference against the approved reservation log (QR gate passes planned).
                 </p>
               </div>
             </div>
@@ -142,7 +142,7 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
           <div className="bg-amber-900 text-white p-6 sm:p-8 flex items-center justify-between">
             <div className="space-y-1">
               <span className="text-[10px] uppercase tracking-widest font-black text-amber-300">
-                Automatic Schedule Conflict Alert
+                Sample Conflict Notice Mockup
               </span>
               <h2 className="text-xl font-black text-white">Alternative Venue Available</h2>
             </div>
@@ -162,19 +162,27 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
             <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-xs text-amber-950">
               <h4 className="font-bold flex items-center gap-1.5 text-amber-900">
                 <Sparkles className="w-4 h-4 text-amber-600" />
-                <span>SmartSpace Automated Alternative Suggestion</span>
+                <span>Sample Alternative Venue Suggestion</span>
               </h4>
               <p className="text-amber-900/90 leading-relaxed">
-                We have pre-reserved <strong>Technopreneurship Hub (Level 3)</strong> which has identical capacity (70 seats) and matching AV equipment for your timeslot.
+                Sample preview: a facility administrator can recommend <strong>Technopreneurship Hub (Level 3)</strong> which has matching seating capacity (70 seats) and AV equipment for your timeslot.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <button className="flex-1 py-3 px-4 rounded-xl bg-purple-700 text-white font-bold text-xs text-center shadow-xs cursor-pointer">
-                Accept Alternative Space & Reissue Permit
+              <button
+                type="button"
+                disabled
+                className="flex-1 py-3 px-4 rounded-xl bg-purple-700/70 text-white font-bold text-xs text-center shadow-xs cursor-not-allowed"
+              >
+                Accept Alternative Space (Preview Only)
               </button>
-              <button className="flex-1 py-3 px-4 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs text-center hover:bg-slate-200 cursor-pointer">
-                Select Different Time Window
+              <button
+                type="button"
+                disabled
+                className="flex-1 py-3 px-4 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs text-center cursor-not-allowed"
+              >
+                Select Different Time (Preview Only)
               </button>
             </div>
           </div>
@@ -236,7 +244,7 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
           </div>
 
           <div className="bg-slate-50 p-4 border-t border-slate-200 text-center text-[10px] text-slate-400">
-            SmartSpace Notifications · Automated University Facility Tracking
+            SmartSpace Notice Mockup · Illustrative Campus Tracking Template
           </div>
         </div>
       ),
@@ -263,14 +271,14 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-slate-900">
-                  Transactional Email Suite
+                  Notice Mockup Previews
                 </h3>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                  reallygoodemails Inspired
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                  Static Preview Only
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Automated university notices with verified branding, QR permits, and conflict notifications.
+                Illustrative notice layouts. Automated email notifications are not active in this pilot; booking statuses update inside the portal.
               </p>
             </div>
           </div>
@@ -353,7 +361,7 @@ export const EmailTemplatesDrawer: React.FC<EmailTemplatesDrawerProps> = ({ isOp
         {/* Footer Note */}
         <div className="bg-white p-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <p>
-            Templates dynamically pull university logo, colors, and official signatories per subscribing institution.
+            Static design previews only. Live reservation updates and permit references are viewed inside the SmartSpace portal.
           </p>
           <button
             onClick={onClose}

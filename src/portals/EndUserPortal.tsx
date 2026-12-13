@@ -164,8 +164,8 @@ export const EndUserPortal: React.FC<EndUserPortalProps> = () => {
             detail: 'Automatic schedule checks prevent double-booked campus spaces.',
           },
           {
-            title: 'Digital QR Passes',
-            detail: 'Approved permits generate instant gate verification codes.',
+            title: 'Digital Entry Permits',
+            detail: 'Approved bookings generate verified facility permit references.',
           },
         ]}
         formKicker="End-User Workspace"

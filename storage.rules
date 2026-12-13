@@ -1,0 +1,123 @@
+rules_version = '2';
+
+// Firebase Storage Security Rules for SmartSpace Booking Attachments
+// Matches Firestore /bookings/{bookingId} requester & facility approver access model.
+//
+// IMPORTANT ARCHITECTURE NOTE:
+// This project uses a named Firestore database (`ai-studio-smartspace-d526faed-3a75-4ead-a7c7-c9666ec1c436`).
+// Firebase Storage security rules can only call `firestore.get()` against the `(default)` Firestore database,
+// not named databases. Therefore:
+//   1. `allow list` is disabled (`false`) across the bucket to forbid enumeration.
+//   2. `allow get` permits direct Storage SDK access for the verified uploader (`ownerUid`),
+//      bootstrapped Super Admins, or Firebase Auth custom claims for authorized facility approvers.
+//   3. Download URL tokens + storage paths are stored exclusively inside `/bookings/{bookingId}` in Firestore,
+//      where Firestore Rules strictly restrict read access to the requester, Super Admins, and
+//      authorized facility handlers (`hasFacilityAuthority(facilityId)`).
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function hasEmail() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() > 0 &&
+        request.auth.token.email.size() <= 150;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return hasEmail() && (
+        userEmailLower() == 'leahansay19@gmail.com' ||
+        userEmailLower() == 'rashmae26@gmail.com' ||
+        userEmailLower() == 'ansayrashmae05@gmail.com' ||
+        userEmailLower() == 'krishapminoza@gmail.com' ||
+        userEmailLower() == 'gonzalesangelmae279@gmail.com' ||
+        userEmailLower() == 'karlhadrielc@gmail.com' ||
+        userEmailLower() == 'smartspaceinquiries0@gmail.com'
+      );
+    }
+
+    function isSafePathSegment(seg) {
+      return seg is string && seg.size() > 0 && seg.size() <= 128 && seg.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAttachmentFilename(fileName) {
+      return fileName is string &&
+        fileName.size() > 6 &&
+        fileName.size() <= 160 &&
+        fileName.matches('^att_[A-Za-z0-9._-]+\\.(pdf|jpg|jpeg|png)$');
+    }
+
+    function isAttachmentOwner() {
+      return resource != null &&
+        resource.metadata != null && (
+          resource.metadata.ownerUid == request.auth.uid ||
+          (hasEmail() && resource.metadata.ownerEmail == userEmailLower())
+        );
+    }
+
+    function hasAuthorizedApproverClaim(institutionId, facilityId) {
+      return request.auth.token.role == 'super_admin' ||
+        (
+          request.auth.token.role in ['university_admin', 'admin', 'facility_handler'] &&
+          request.auth.token.institutionId == institutionId &&
+          (
+            !(request.auth.token.keys().hasAny(['authorizedFacilityIds'])) ||
+            facilityId in request.auth.token.authorizedFacilityIds
+          )
+        );
+    }
+
+    match /booking-attachments/{institutionId}/{facilityId}/{bookingId}/{fileName} {
+      // Never allow bucket-wide or folder-wide listing
+      allow list: if false;
+
+      // Only the requester, super admins, or claim-verified facility approvers may read directly via Storage SDK
+      allow get: if isVerified() &&
+        isSafePathSegment(institutionId) &&
+        isSafePathSegment(facilityId) &&
+        isSafePathSegment(bookingId) && (
+          isAttachmentOwner() ||
+          isBootstrappedSuperAdmin() ||
+          hasAuthorizedApproverClaim(institutionId, facilityId)
+        );
+
+      // Only verified requesters can upload PDF/JPG/PNG up to 5 MB bound to their own UID and booking metadata
+      allow create: if isVerified() &&
+        isSafePathSegment(institutionId) &&
+        isSafePathSegment(facilityId) &&
+        isSafePathSegment(bookingId) &&
+        isValidAttachmentFilename(fileName) &&
+        request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'] &&
+        request.resource.metadata != null &&
+        request.resource.metadata.ownerUid == request.auth.uid &&
+        request.resource.metadata.institutionId == institutionId &&
+        request.resource.metadata.facilityId == facilityId &&
+        request.resource.metadata.bookingId == bookingId;
+
+      allow update: if false;
+
+      allow delete: if isVerified() &&
+        isSafePathSegment(institutionId) &&
+        isSafePathSegment(facilityId) &&
+        isSafePathSegment(bookingId) && (
+          isAttachmentOwner() ||
+          isBootstrappedSuperAdmin()
+        );
+    }
+
+    // Deny all other storage paths by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -133,14 +133,33 @@ service cloud.firestore {
       );
     }
 
-    function isUserEnrolledAtInstitution(institutionId) {
-      return isValidId(institutionId) && (
-        !exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) ||
-        (
-          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
-          get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == institutionId
-        )
-      );
+    function isRegisteredStudentOrFaculty() {
+      return exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role in ['student', 'faculty'];
+    }
+
+    function isRegisteredActiveStaffOf(institutionId) {
+      return isVerified() && isValidId(institutionId) &&
+        exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.institutionId == institutionId &&
+        get(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)).data.role in ['university_admin', 'admin', 'facility_handler'];
+    }
+
+    function hasActiveAccessIndexAtInstitution(institutionId) {
+      return hasEmail() &&
+        exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
+        get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == institutionId &&
+        get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds.size() > 0;
+    }
+
+    function isAuthorizedSchoolStaff(institutionId) {
+      return isVerified() && isValidId(institutionId) &&
+        !isRegisteredStudentOrFaculty() && (
+          isInstitutionAdmin(institutionId) ||
+          isRegisteredActiveStaffOf(institutionId) ||
+          hasActiveAccessIndexAtInstitution(institutionId)
+        );
     }
 
     function hasActiveAssignmentByEmail(facilityId) {
@@ -170,12 +189,13 @@ service cloud.firestore {
     }
 
     function hasDirectFacilityGrant(facilityId) {
-      return isVerified() && isValidId(facilityId) && (
-        hasActiveAssignmentByEmail(facilityId) ||
-        hasActiveAssignmentByUid(facilityId) ||
-        hasActivePermissionByEmail(facilityId) ||
-        hasActivePermissionByUid(facilityId)
-      );
+      return isVerified() && isValidId(facilityId) &&
+        !isRegisteredStudentOrFaculty() && (
+          hasActiveAssignmentByEmail(facilityId) ||
+          hasActiveAssignmentByUid(facilityId) ||
+          hasActivePermissionByEmail(facilityId) ||
+          hasActivePermissionByUid(facilityId)
+        );
     }
 
     function hasFacilityAuthority(facilityId) {
@@ -260,6 +280,29 @@ service cloud.firestore {
         isOptString(data, 'createdByEmail', 150);
     }
 
+    function isValidBookingAttachment(att, booking) {
+      return att is map &&
+        att.keys().hasAll([
+          'id', 'name', 'contentType', 'sizeBytes', 'storagePath',
+          'downloadUrl', 'sha256Hex', 'uploadedAt', 'uploadedByUid'
+        ]) &&
+        att.keys().hasOnly([
+          'id', 'name', 'contentType', 'sizeBytes', 'storagePath',
+          'downloadUrl', 'sha256Hex', 'uploadedAt', 'uploadedByUid'
+        ]) &&
+        isReqString(att, 'id', 80) &&
+        isReqString(att, 'name', 150) &&
+        att.contentType in ['application/pdf', 'image/jpeg', 'image/png'] &&
+        att.sizeBytes is number && att.sizeBytes > 0 && att.sizeBytes <= 5242880 &&
+        isReqString(att, 'storagePath', 400) &&
+        att.storagePath.matches('^booking-attachments/' + booking.institutionId + '/' + booking.facilityId + '/' + booking.id + '/att_[A-Za-z0-9._-]+\\.(pdf|jpg|jpeg|png)$') &&
+        isReqString(att, 'downloadUrl', 1000) &&
+        att.downloadUrl.matches('^https://.*') &&
+        isReqString(att, 'sha256Hex', 128) &&
+        isReqString(att, 'uploadedAt', 50) &&
+        isReqString(att, 'uploadedByUid', 128);
+    }
+
     function isValidBooking(data, bookingId) {
       return data.keys().hasAll([
           'id', 'institutionId', 'facilityId', 'eventName',
@@ -269,7 +312,7 @@ service cloud.firestore {
           'id', 'uid', 'referenceNumber', 'institutionId', 'facilityId',
           'facilityName', 'eventName', 'purpose', 'date', 'startTime', 'endTime',
           'attendees', 'requesterName', 'requesterRole', 'requesterEmail',
-          'organization', 'notes', 'status', 'createdAt', 'reviewedAt',
+          'organization', 'notes', 'attachments', 'status', 'createdAt', 'reviewedAt',
           'reviewedBy', 'rejectionReason', 'qrPermitCode', 'permitReference',
           'requesterInstitutionId', 'requesterInstitutionName', 'isExternalRequest'
         ]) &&
@@ -291,6 +334,13 @@ service cloud.firestore {
         (!data.keys().hasAny(['requesterRole']) || data.requesterRole in ['Student', 'Faculty']) &&
         isOptString(data, 'organization', 200) &&
         isOptString(data, 'notes', 1000) &&
+        (!data.keys().hasAny(['attachments']) || (
+          data.attachments is list &&
+          data.attachments.size() <= 3 &&
+          (data.attachments.size() < 1 || isValidBookingAttachment(data.attachments[0], data)) &&
+          (data.attachments.size() < 2 || isValidBookingAttachment(data.attachments[1], data)) &&
+          (data.attachments.size() < 3 || isValidBookingAttachment(data.attachments[2], data))
+        )) &&
         isOptString(data, 'createdAt', 50) &&
         isOptString(data, 'reviewedAt', 50) &&
         isOptString(data, 'reviewedBy', 150) &&
@@ -312,6 +362,30 @@ service cloud.firestore {
         isReqString(data, 'startTime', 20) &&
         isReqString(data, 'endTime', 20) &&
         data.status == 'approved';
+    }
+
+    function isValidTimeSlotLock(data, lockId) {
+      return data.keys().hasAll([
+          'id', 'institutionId', 'facilityId', 'date', 'slotIndex',
+          'bookingId', 'startTime', 'endTime', 'lockedAt', 'lockedByUid'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'institutionId', 'facilityId', 'date', 'slotIndex',
+          'bookingId', 'startTime', 'endTime', 'lockedAt', 'lockedByUid'
+        ]) &&
+        data.id == lockId &&
+        isValidId(data.institutionId) &&
+        isValidId(data.facilityId) &&
+        isValidId(data.bookingId) &&
+        isReqString(data, 'date', 30) &&
+        data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.slotIndex is int && data.slotIndex >= 0 && data.slotIndex <= 95 &&
+        lockId == data.facilityId + '__' + data.date + '__' + (data.slotIndex < 10 ? ('0' + string(data.slotIndex)) : string(data.slotIndex)) &&
+        isReqString(data, 'startTime', 20) &&
+        isReqString(data, 'endTime', 20) &&
+        isReqString(data, 'lockedAt', 50) &&
+        isReqString(data, 'lockedByUid', 128) &&
+        data.lockedByUid == request.auth.uid;
     }
 
     function isValidInstitutionalRegistration(data, registrationId) {
@@ -647,6 +721,11 @@ service cloud.firestore {
         !incoming().keys().hasAny(['reviewedAt', 'reviewedBy', 'rejectionReason', 'qrPermitCode', 'permitReference']) &&
         (!incoming().keys().hasAny(['uid']) || incoming().uid == request.auth.uid) &&
         (isSuperAdmin() || (hasEmail() && incoming().requesterEmail.lower() == userEmailLower())) &&
+        (!incoming().keys().hasAny(['attachments']) || isSuperAdmin() || (
+          (incoming().attachments.size() < 1 || incoming().attachments[0].uploadedByUid == request.auth.uid) &&
+          (incoming().attachments.size() < 2 || incoming().attachments[1].uploadedByUid == request.auth.uid) &&
+          (incoming().attachments.size() < 3 || incoming().attachments[2].uploadedByUid == request.auth.uid)
+        )) &&
         exists(/databases/$(database)/documents/institutions/$(incoming().institutionId)) &&
         exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
         get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId;
@@ -657,6 +736,8 @@ service cloud.firestore {
         incoming().facilityId == existing().facilityId &&
         incoming().requesterEmail == existing().requesterEmail &&
         (!existing().keys().hasAny(['createdAt']) || incoming().createdAt == existing().createdAt) &&
+        (!existing().keys().hasAny(['attachments']) ? !incoming().keys().hasAny(['attachments']) : (incoming().keys().hasAny(['attachments']) && incoming().attachments == existing().attachments)) &&
+        (incoming().status != 'approved' || existing().status == 'approved' || existsAfter(/databases/$(database)/documents/facilityBusySlots/$(bookingId))) &&
         (
           isSuperAdmin() ||
           (
@@ -696,6 +777,39 @@ service cloud.firestore {
         (
           exists(/databases/$(database)/documents/bookings/$(slotId)) &&
           isBookingOwner(get(/databases/$(database)/documents/bookings/$(slotId)).data)
+        )
+      );
+    }
+
+    // 3C. Deterministic Time-Slot Locks (Mutual Exclusion for Concurrent Approvals; Zero PII)
+    match /facilityTimeSlotLocks/{lockId} {
+      allow get: if isValidId(lockId) && isVerified() && (
+        isSuperAdmin() ||
+        (resource == null && !isRegisteredStudentOrFaculty()) ||
+        (resource != null && (
+          hasFacilityAuthority(existing().facilityId) ||
+          (
+            exists(/databases/$(database)/documents/bookings/$(existing().bookingId)) &&
+            isBookingOwner(get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data)
+          )
+        ))
+      );
+      allow list: if false;
+      allow create: if isVerified() && isValidId(lockId) &&
+        isValidTimeSlotLock(incoming(), lockId) &&
+        exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
+        get(/databases/$(database)/documents/facilities/$(incoming().facilityId)).data.institutionId == incoming().institutionId &&
+        (isSuperAdmin() || hasFacilityAuthority(incoming().facilityId)) &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'approved' &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.facilityId == incoming().facilityId &&
+        getAfter(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.date == incoming().date;
+      allow update: if false;
+      allow delete: if isValidId(lockId) && isVerified() && (
+        isSuperAdmin() ||
+        hasFacilityAuthority(existing().facilityId) ||
+        (
+          exists(/databases/$(database)/documents/bookings/$(existing().bookingId)) &&
+          isBookingOwner(get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data)
         )
       );
     }
@@ -816,14 +930,17 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
+        isInstitutionAdmin(existing().institutionId) ||
         (hasEmail() && existing().keys().hasAny(['email']) && existing().email is string && (
           existing().email == userEmailLower() ||
           existing().email.lower() == userEmailLower()
         )) ||
         (
           hasEmail() &&
+          !isRegisteredStudentOrFaculty() &&
           exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
-          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds.size() > 0
         ) ||
         (
           exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
@@ -867,6 +984,7 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
+        isInstitutionAdmin(existing().institutionId) ||
         existing().handlerUserId == request.auth.uid ||
         (hasEmail() && existing().keys().hasAny(['handlerEmail']) && existing().handlerEmail is string && (
           existing().handlerEmail == userEmailLower() ||
@@ -874,8 +992,10 @@ service cloud.firestore {
         )) ||
         (
           hasEmail() &&
+          !isRegisteredStudentOrFaculty() &&
           exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
-          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds.size() > 0
         ) ||
         (
           exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
@@ -926,8 +1046,10 @@ service cloud.firestore {
     // 9B. Non-Enumerable Facility Access Code Verification Tokens
     match /facilityCodeTokens/{tokenHash} {
       allow list: if false;
-      allow get: if isValidId(tokenHash) && isVerified() &&
-        isUserEnrolledAtInstitution(existing().institutionId);
+      allow get: if isValidId(tokenHash) && isVerified() && (
+        isSuperAdmin() ||
+        isAuthorizedSchoolStaff(existing().institutionId)
+      );
       allow create, update: if isVerified() && isValidId(tokenHash) &&
         isValidFacilityCodeToken(incoming(), tokenHash) &&
         exists(/databases/$(database)/documents/facilities/$(incoming().facilityId)) &&
@@ -947,6 +1069,7 @@ service cloud.firestore {
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
+        isInstitutionAdmin(existing().institutionId) ||
         (existing().keys().hasAny(['granteeUid']) && existing().granteeUid == request.auth.uid) ||
         (hasEmail() && existing().keys().hasAny(['granteeEmail']) && existing().granteeEmail is string && (
           existing().granteeEmail == userEmailLower() ||
@@ -954,8 +1077,10 @@ service cloud.firestore {
         )) ||
         (
           hasEmail() &&
+          !isRegisteredStudentOrFaculty() &&
           exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
-          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.institutionId == existing().institutionId &&
+          get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds.size() > 0
         ) ||
         (
           exists(/databases/$(database)/documents/registeredUsers/$(request.auth.uid)) &&
@@ -980,7 +1105,7 @@ service cloud.firestore {
             incoming().status == 'active' &&
             hasEmail() &&
             incoming().granteeEmail.lower() == userEmailLower() &&
-            isUserEnrolledAtInstitution(incoming().institutionId) &&
+            isAuthorizedSchoolStaff(incoming().institutionId) &&
             incoming().keys().hasAny(['proofTokenHash']) &&
             isValidId(incoming().proofTokenHash) &&
             exists(/databases/$(database)/documents/facilityCodeTokens/$(incoming().proofTokenHash)) &&
@@ -1010,16 +1135,12 @@ service cloud.firestore {
         (
           isSuperAdmin() ||
           (
-            incoming().facilityIds.size() == 0 &&
-            hasEmail() && emailId == userEmailLower()
-          ) ||
-          (
             incoming().action == 'grant' &&
             incoming().facilityIds.size() == 1 &&
             incoming().facilityIds[0] == incoming().lastModifiedFacilityId &&
             (
               hasFacilityAuthority(incoming().lastModifiedFacilityId) ||
-              (hasEmail() && emailId == userEmailLower() && hasDirectFacilityGrant(incoming().lastModifiedFacilityId))
+              (hasEmail() && emailId == userEmailLower() && !isRegisteredStudentOrFaculty() && hasDirectFacilityGrant(incoming().lastModifiedFacilityId))
             )
           )
         );
@@ -1076,13 +1197,14 @@ service cloud.firestore {
       allow get: if isValidId(logId) && isVerified() && (
         isSuperAdmin() ||
         hasFacilityAuthority(existing().facilityId) ||
-        existing().handlerUserId == request.auth.uid
+        (!isRegisteredStudentOrFaculty() && existing().handlerUserId == request.auth.uid)
       );
       allow list: if isVerified() && (
         isBootstrappedSuperAdmin() ||
-        existing().handlerUserId == request.auth.uid ||
+        (!isRegisteredStudentOrFaculty() && existing().handlerUserId == request.auth.uid) ||
         (
           hasEmail() &&
+          !isRegisteredStudentOrFaculty() &&
           exists(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())) &&
           existing().facilityId in get(/databases/$(database)/documents/facilityAccessIndex/$(userEmailLower())).data.facilityIds
         )

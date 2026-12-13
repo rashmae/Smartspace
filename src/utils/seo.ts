@@ -12,14 +12,14 @@ const ROUTE_SEO_MAP: Record<string, RouteSeoEntry> = {
   '/': {
     title: 'SmartSpace | Campus Facility Booking & Management',
     description:
-      'Reserve and manage university auditoriums, gyms, labs, and classrooms across Cebu City with conflict-checked scheduling, approvals, and QR passes.',
+      'Reserve and manage university auditoriums, gyms, labs, and classrooms across Cebu City with conflict-checked scheduling, approvals, and digital entry permits.',
     canonicalPath: '/',
     indexable: true,
   },
   '/request-demo': {
     title: 'Request an Institutional Demo | SmartSpace',
     description:
-      'Schedule a guided SmartSpace walkthrough for your university administration or physical plant office in Cebu City with conflict checks and QR passes.',
+      'Schedule a guided SmartSpace walkthrough for your university administration or physical plant office in Cebu City with conflict checks and digital entry permits.',
     canonicalPath: '/request-demo',
     indexable: true,
   },

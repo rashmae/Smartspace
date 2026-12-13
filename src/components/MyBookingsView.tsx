@@ -15,7 +15,6 @@ import {
   PlusCircle,
   AlertCircle,
   FileCheck,
-  ArrowRight,
   Globe,
   LayoutGrid,
   Table2,
@@ -26,6 +25,7 @@ import { formatTimeRange, formatDateTime12Hour } from '../utils/timeFormat';
 import { ReservationCalendar } from './ReservationCalendar';
 import { BookingFormModal } from './CalendarDialogs';
 import { PrefilledBookingSlot } from './BookingForm';
+import { BookingAttachmentsList } from './BookingAttachmentsList';
 
 interface MyBookingsViewProps {
   onRequestBookingWithSlot?: (slot: PrefilledBookingSlot) => void;
@@ -42,11 +42,12 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
     allInstitutions,
     currentInstitution,
     currentUser,
+    currentRole,
     isLoggedIn,
+    hasFacilityAuthority,
     checkTimeConflict,
     cancelBooking,
     setActiveView,
-    setCurrentRole,
     addToast,
   } = useApp();
 
@@ -297,23 +298,9 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
               <strong>Pending Administrative Review:</strong>
               <span className="ml-1 text-slate-600">
                 You have <span className="tabular-nums font-semibold text-slate-900">{pendingCount}</span> request(s) awaiting facility handler clearance.
-                {!isLoggedIn && ' Switch to University Admin to review in demo mode.'}
               </span>
             </div>
           </div>
-          {!isLoggedIn && (
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentRole('university_admin');
-                setActiveView('admin-requests');
-              }}
-              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg shrink-0 transition-colors cursor-pointer flex items-center gap-1"
-            >
-              <span>Switch to Admin Review</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
       )}
 
@@ -339,9 +326,23 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     <td className="py-3 px-3 font-mono font-semibold text-[#0077C8] whitespace-nowrap tabular-nums">
                       {booking.referenceNumber}
                     </td>
-                    <td className="py-3 px-3 min-w-[180px]">
+                    <td className="py-3 px-3 min-w-[180px] space-y-1.5">
                       <div className="font-semibold text-slate-950">{booking.eventName}</div>
                       <div className="text-[11px] text-slate-500">{booking.purpose}</div>
+                      {booking.attachments && booking.attachments.length > 0 && (
+                        <BookingAttachmentsList
+                          attachments={booking.attachments}
+                          canView={Boolean(
+                            !isLoggedIn ||
+                              currentRole === 'super_admin' ||
+                              hasFacilityAuthority(booking.facilityId) ||
+                              (currentUser?.email &&
+                                booking.requesterEmail?.toLowerCase() ===
+                                  currentUser.email.toLowerCase())
+                          )}
+                          compact
+                        />
+                      )}
                     </td>
                     <td className="py-3 px-3">
                       <div className="font-medium text-slate-900">{booking.facilityName}</div>
@@ -472,6 +473,18 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     {booking.notes && (
                       <p className="text-xs text-slate-500 italic mt-1">Notes: "{booking.notes}"</p>
                     )}
+
+                    <BookingAttachmentsList
+                      attachments={booking.attachments}
+                      canView={Boolean(
+                        !isLoggedIn ||
+                          currentRole === 'super_admin' ||
+                          hasFacilityAuthority(booking.facilityId) ||
+                          (currentUser?.email &&
+                            booking.requesterEmail?.toLowerCase() ===
+                              currentUser.email.toLowerCase())
+                      )}
+                    />
                   </div>
 
                   <div className="space-y-1.5 text-xs text-slate-700 border-l-0 md:border-l border-slate-200 md:pl-5 flex flex-col justify-center tabular-nums">

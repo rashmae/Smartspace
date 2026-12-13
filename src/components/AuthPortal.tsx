@@ -408,7 +408,7 @@ export const AuthPortal: React.FC = () => {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span>Digital reservation permits with verifiable QR codes</span>
+                  <span>Digital reservation permits with verified reference codes</span>
                 </li>
               </ul>
             </div>

@@ -1,5 +1,6 @@
 import http from 'http';
 import crypto from 'crypto';
+import fs from 'fs';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import path from 'path';
@@ -25,6 +26,21 @@ const FIREBASE_PROJECT_ID =
   process.env.FIREBASE_PROJECT_ID ||
   process.env.VITE_FIREBASE_PROJECT_ID ||
   'scientific-ship-s5v9p';
+
+let FIRESTORE_DB_ID =
+  process.env.FIRESTORE_DATABASE_ID ||
+  'ai-studio-smartspace-d526faed-3a75-4ead-a7c7-c9666ec1c436';
+try {
+  const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
+  if (fs.existsSync(cfgPath)) {
+    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { firestoreDatabaseId?: string };
+    if (cfg.firestoreDatabaseId) {
+      FIRESTORE_DB_ID = cfg.firestoreDatabaseId;
+    }
+  }
+} catch {
+  // Use default database ID fallback
+}
 
 const BOOTSTRAPPED_SUPER_ADMINS = new Set([
   'leahansay19@gmail.com',
@@ -52,6 +68,7 @@ interface VerifiedFirebaseUser {
 
 interface AuthedRequest extends Request {
   verifiedUser?: VerifiedFirebaseUser;
+  idToken?: string;
 }
 
 const revokedBeforeByEmail = new Map<string, number>();
@@ -344,11 +361,11 @@ async function startServer() {
           "default-src 'self'",
           "script-src 'self' https://apis.google.com https://accounts.google.com https://www.gstatic.com",
           "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com",
+          "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com https://firebasestorage.googleapis.com",
           "font-src 'self' data:",
           "media-src 'self' blob:",
-          "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
-          "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+          "connect-src 'self' https://*.googleapis.com https://firebasestorage.googleapis.com https://storage.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
+          "frame-src 'self' blob: https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
           "object-src 'none'",
           "base-uri 'self'",
           "frame-ancestors 'self'",
@@ -362,11 +379,11 @@ async function startServer() {
           "default-src 'self'",
           "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://accounts.google.com https://www.gstatic.com",
           "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com",
+          "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com https://firebasestorage.googleapis.com",
           "font-src 'self' data:",
           "media-src 'self' blob:",
-          "connect-src 'self' ws: wss: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
-          "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+          "connect-src 'self' ws: wss: https://*.googleapis.com https://firebasestorage.googleapis.com https://storage.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://apis.google.com https://accounts.google.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com",
+          "frame-src 'self' blob: https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
           "object-src 'none'",
           "base-uri 'self'",
         ].join('; ')
@@ -503,8 +520,233 @@ async function startServer() {
     }
 
     req.verifiedUser = result.user;
+    req.idToken = match[1];
     next();
   };
+
+  interface FirestoreRestDoc {
+    fields?: Record<
+      string,
+      {
+        stringValue?: string;
+        booleanValue?: boolean;
+        integerValue?: string;
+        arrayValue?: { values?: Array<{ stringValue?: string }> };
+      }
+    >;
+  }
+
+  function getRestStr(doc: FirestoreRestDoc | null, key: string): string {
+    const v = doc?.fields?.[key]?.stringValue;
+    return typeof v === 'string' ? v.trim() : '';
+  }
+
+  function getRestStrList(doc: FirestoreRestDoc | null, key: string): string[] {
+    const arr = doc?.fields?.[key]?.arrayValue?.values;
+    if (!Array.isArray(arr)) return [];
+    return arr.map((x) => (typeof x?.stringValue === 'string' ? x.stringValue.trim() : '')).filter(Boolean);
+  }
+
+  async function fetchFirestoreDoc(docPath: string, idToken: string): Promise<FirestoreRestDoc | null> {
+    const segments = docPath.split('/').filter(Boolean);
+    if (segments.length === 0 || segments.some((seg) => !/^[a-zA-Z0-9_@.-]+$/.test(seg))) {
+      return null;
+    }
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIRESTORE_DB_ID)}/documents/${segments.map(encodeURIComponent).join('/')}`;
+    try {
+      const resp = await fetch(url, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (!resp.ok) return null;
+      return (await resp.json()) as FirestoreRestDoc;
+    } catch {
+      return null;
+    }
+  }
+
+  async function checkInstitutionsAdminViaQuery(email: string, idToken: string): Promise<string | null> {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/${encodeURIComponent(FIRESTORE_DB_ID)}/documents:runQuery`;
+    for (const fieldPath of ['assignedAdminEmail', 'contactEmail']) {
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: 'institutions' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath },
+                  op: 'EQUAL',
+                  value: { stringValue: email },
+                },
+              },
+              limit: 1,
+            },
+          }),
+        });
+        if (!resp.ok) continue;
+        const rows = (await resp.json()) as Array<{ document?: FirestoreRestDoc & { name?: string } }>;
+        const matchDoc = rows.find((r) => r.document);
+        if (matchDoc?.document) {
+          const status = getRestStr(matchDoc.document, 'status');
+          const id = getRestStr(matchDoc.document, 'id');
+          if (status === 'active' && id) return id;
+        }
+      } catch {
+        // Continue checking fallback field
+      }
+    }
+    return null;
+  }
+
+  interface CallerAccessContext {
+    isSuperAdmin: boolean;
+    isStaff: boolean;
+    isAdmin: boolean;
+    institutionId?: string;
+    role: string;
+  }
+
+  async function resolveCallerAccess(
+    req: AuthedRequest,
+    hint?: { facilityId?: string; institutionId?: string }
+  ): Promise<CallerAccessContext> {
+    const user = req.verifiedUser;
+    const idToken = req.idToken;
+    if (!user || !idToken) {
+      return { isSuperAdmin: false, isStaff: false, isAdmin: false, role: 'anonymous' };
+    }
+
+    if (BOOTSTRAPPED_SUPER_ADMINS.has(user.email)) {
+      return { isSuperAdmin: true, isStaff: true, isAdmin: true, role: 'super_admin' };
+    }
+
+    const [adminDoc, regUserDoc, accessIdxDoc] = await Promise.all([
+      fetchFirestoreDoc(`admins/${user.uid}`, idToken),
+      fetchFirestoreDoc(`registeredUsers/${user.uid}`, idToken),
+      fetchFirestoreDoc(`facilityAccessIndex/${user.email}`, idToken),
+    ]);
+
+    if (adminDoc) {
+      return { isSuperAdmin: true, isStaff: true, isAdmin: true, role: 'super_admin' };
+    }
+
+    if (regUserDoc) {
+      const regRole = getRestStr(regUserDoc, 'role');
+      const regStatus = getRestStr(regUserDoc, 'status');
+      const regInstId = getRestStr(regUserDoc, 'institutionId') || undefined;
+
+      if (regStatus !== 'active') {
+        return { isSuperAdmin: false, isStaff: false, isAdmin: false, institutionId: regInstId, role: 'suspended' };
+      }
+      if (regRole === 'super_admin') {
+        return { isSuperAdmin: true, isStaff: true, isAdmin: true, role: 'super_admin' };
+      }
+      if (regRole === 'student' || regRole === 'faculty') {
+        return { isSuperAdmin: false, isStaff: false, isAdmin: false, institutionId: regInstId, role: regRole };
+      }
+      if (regRole === 'university_admin' || regRole === 'admin' || regRole === 'facility_handler') {
+        return {
+          isSuperAdmin: false,
+          isStaff: true,
+          isAdmin: regRole === 'university_admin' || regRole === 'admin',
+          institutionId: regInstId,
+          role: regRole,
+        };
+      }
+    }
+
+    let resolvedInstId: string | undefined;
+    if (hint?.institutionId) {
+      const instDoc = await fetchFirestoreDoc(`institutions/${hint.institutionId}`, idToken);
+      if (instDoc && getRestStr(instDoc, 'status') === 'active') {
+        const assignedEmail = getRestStr(instDoc, 'assignedAdminEmail').toLowerCase();
+        const contactEmail = getRestStr(instDoc, 'contactEmail').toLowerCase();
+        if (assignedEmail === user.email || contactEmail === user.email) {
+          return {
+            isSuperAdmin: false,
+            isStaff: true,
+            isAdmin: true,
+            institutionId: hint.institutionId,
+            role: 'university_admin',
+          };
+        }
+      }
+    }
+
+    if (hint?.facilityId) {
+      const [facDoc, asgnEmailDoc, permEmailDoc] = await Promise.all([
+        fetchFirestoreDoc(`facilities/${hint.facilityId}`, idToken),
+        fetchFirestoreDoc(`facilityAssignments/${hint.facilityId}_${user.email}`, idToken),
+        fetchFirestoreDoc(`facilityPermissions/${hint.facilityId}_${user.email}`, idToken),
+      ]);
+      const facInst = getRestStr(facDoc, 'institutionId') || undefined;
+      resolvedInstId = facInst;
+
+      if (facInst) {
+        const instDoc = await fetchFirestoreDoc(`institutions/${facInst}`, idToken);
+        if (instDoc && getRestStr(instDoc, 'status') === 'active') {
+          const assignedEmail = getRestStr(instDoc, 'assignedAdminEmail').toLowerCase();
+          const contactEmail = getRestStr(instDoc, 'contactEmail').toLowerCase();
+          if (assignedEmail === user.email || contactEmail === user.email) {
+            return {
+              isSuperAdmin: false,
+              isStaff: true,
+              isAdmin: true,
+              institutionId: facInst,
+              role: 'university_admin',
+            };
+          }
+        }
+      }
+
+      if (asgnEmailDoc && getRestStr(asgnEmailDoc, 'assignmentStatus') === 'active') {
+        return {
+          isSuperAdmin: false,
+          isStaff: true,
+          isAdmin: false,
+          institutionId: getRestStr(asgnEmailDoc, 'institutionId') || facInst,
+          role: 'facility_handler',
+        };
+      }
+      if (permEmailDoc && getRestStr(permEmailDoc, 'status') === 'active') {
+        return {
+          isSuperAdmin: false,
+          isStaff: true,
+          isAdmin: false,
+          institutionId: getRestStr(permEmailDoc, 'institutionId') || facInst,
+          role: 'facility_handler',
+        };
+      }
+    }
+
+    if (accessIdxDoc && getRestStrList(accessIdxDoc, 'facilityIds').length > 0) {
+      return {
+        isSuperAdmin: false,
+        isStaff: true,
+        isAdmin: false,
+        institutionId: getRestStr(accessIdxDoc, 'institutionId') || resolvedInstId,
+        role: 'facility_handler',
+      };
+    }
+
+    const queriedAdminInst = await checkInstitutionsAdminViaQuery(user.email, idToken);
+    if (queriedAdminInst) {
+      return {
+        isSuperAdmin: false,
+        isStaff: true,
+        isAdmin: true,
+        institutionId: queriedAdminInst,
+        role: 'university_admin',
+      };
+    }
+
+    return { isSuperAdmin: false, isStaff: false, isAdmin: false, role: 'student' };
+  }
 
   const requireSuperAdmin = async (req: AuthedRequest, res: Response, next: NextFunction) => {
     const authHeader = req.headers.authorization || '';
@@ -533,6 +775,7 @@ async function startServer() {
     }
 
     req.verifiedUser = result.user;
+    req.idToken = match[1];
     next();
   };
 
@@ -644,15 +887,37 @@ async function startServer() {
   const handlerLockoutStore = new Map<string, { attempts: number; lockedUntil: number }>();
   const handlerServerLogs: Record<string, unknown>[] = [];
 
-  app.post('/api/facility-handlers/set-access-code', moderateApiLimiter, requireVerifiedUser, (req: AuthedRequest, res: Response) => {
-    const { assignmentId, facilityId, handlerId, newAccessCode } = req.body || {};
+  app.post('/api/facility-handlers/set-access-code', moderateApiLimiter, requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
+    const { assignmentId, facilityId, handlerId, newAccessCode, institutionId: reqInstId } = req.body || {};
+    const cleanAsgn = assignmentId ? cleanStr(assignmentId, 128) : '';
+    const cleanFac = facilityId ? cleanStr(facilityId, 128) : '';
+    const cleanHnd = handlerId ? cleanStr(handlerId, 128) : '';
+    const targetInstId = reqInstId ? cleanStr(reqInstId, 80) : '';
+
+    const access = await resolveCallerAccess(req, { facilityId: cleanFac, institutionId: targetInstId });
+    if (!access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'SET_HANDLER_PIN', cleanFac || cleanHnd, 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Facility personnel or administrator access is required.',
+      });
+    }
+    if (!access.isSuperAdmin && cleanFac && req.idToken) {
+      const facDoc = await fetchFirestoreDoc(`facilities/${cleanFac}`, req.idToken);
+      const facInstId = getRestStr(facDoc, 'institutionId');
+      if (facInstId && access.institutionId && facInstId !== access.institutionId) {
+        recordAudit(req.verifiedUser!.email, 'SET_HANDLER_PIN_CROSS_INST', cleanFac, 'denied', req.ip);
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden. Cross-university facility PIN configuration is not permitted.',
+        });
+      }
+    }
+
     const codeStr = cleanStr(newAccessCode, 64);
     if (codeStr.length < 4) {
       return res.status(400).json({ success: false, error: 'Access code must be at least 4 characters.' });
     }
-    const cleanAsgn = assignmentId ? cleanStr(assignmentId, 128) : '';
-    const cleanFac = facilityId ? cleanStr(facilityId, 128) : '';
-    const cleanHnd = handlerId ? cleanStr(handlerId, 128) : '';
 
     const hashed = hashAccessCodeScrypt(codeStr);
     if (cleanAsgn) handlerPinStore.set(cleanAsgn, hashed);
@@ -663,11 +928,33 @@ async function startServer() {
     return res.json({ success: true });
   });
 
-  app.post('/api/facility-handlers/verify-access-code', strictApiLimiter, requireVerifiedUser, (req: AuthedRequest, res: Response) => {
+  app.post('/api/facility-handlers/verify-access-code', strictApiLimiter, requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
     const assignmentId = req.body?.assignmentId ? cleanStr(req.body.assignmentId, 128) : '';
     const facilityId = req.body?.facilityId ? cleanStr(req.body.facilityId, 128) : '';
     const handlerId = req.body?.handlerId ? cleanStr(req.body.handlerId, 128) : '';
+    const reqInstId = req.body?.institutionId ? cleanStr(req.body.institutionId, 80) : '';
     const accessCode = cleanStr(req.body?.accessCode || '', 64);
+
+    const access = await resolveCallerAccess(req, { facilityId, institutionId: reqInstId });
+    if (!access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'VERIFY_HANDLER_PIN_FORBIDDEN', facilityId || assignmentId, 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Students and faculty cannot verify facility handler PINs.',
+      });
+    }
+    if (!access.isSuperAdmin && facilityId && req.idToken) {
+      const facDoc = await fetchFirestoreDoc(`facilities/${facilityId}`, req.idToken);
+      const facInstId = getRestStr(facDoc, 'institutionId');
+      if (facInstId && access.institutionId && facInstId !== access.institutionId) {
+        recordAudit(req.verifiedUser!.email, 'VERIFY_HANDLER_PIN_CROSS_INST', facilityId, 'denied', req.ip);
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden. Cross-university facility unlock is not permitted.',
+        });
+      }
+    }
+
     const key = assignmentId || `${handlerId}:${facilityId}`;
     const lockout = handlerLockoutStore.get(key);
     const now = Date.now();
@@ -716,19 +1003,55 @@ async function startServer() {
     return res.json({ success: true, token, expiresAt });
   });
 
-  app.post('/api/facility-handlers/revoke-assignment', moderateApiLimiter, requireVerifiedUser, (req: AuthedRequest, res: Response) => {
+  app.post('/api/facility-handlers/revoke-assignment', moderateApiLimiter, requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
     const assignmentId = req.body?.assignmentId ? cleanStr(req.body.assignmentId, 128) : '';
+    const facilityId = req.body?.facilityId ? cleanStr(req.body.facilityId, 128) : '';
+    const reqInstId = req.body?.institutionId ? cleanStr(req.body.institutionId, 80) : '';
+    const access = await resolveCallerAccess(req, { facilityId, institutionId: reqInstId });
+    if (!access.isAdmin && !access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'REVOKE_HANDLER_ASSIGNMENT', assignmentId, 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Administrator or facility handler authority is required.',
+      });
+    }
+    if (!access.isSuperAdmin && reqInstId && access.institutionId && reqInstId !== access.institutionId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Cross-university assignment revocation is not permitted.',
+      });
+    }
     if (assignmentId) handlerPinStore.delete(assignmentId);
     recordAudit(req.verifiedUser!.email, 'REVOKE_HANDLER_ASSIGNMENT', assignmentId, 'success', req.ip);
     return res.json({ success: true });
   });
 
-  app.post('/api/facility-handlers/record-log', moderateApiLimiter, requireVerifiedUser, (req: AuthedRequest, res: Response) => {
+  app.post('/api/facility-handlers/record-log', moderateApiLimiter, requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
+    const facilityId = cleanStr(req.body?.facilityId || '', 80);
+    const reqInstId = cleanStr(req.body?.institutionId || '', 80);
+    const access = await resolveCallerAccess(req, { facilityId, institutionId: reqInstId });
+    if (!access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'RECORD_HANDLER_LOG', facilityId, 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Only authorized facility staff or administrators can record approval logs.',
+      });
+    }
+    if (!access.isSuperAdmin && reqInstId && access.institutionId && reqInstId !== access.institutionId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Cross-university audit log creation is not permitted.',
+      });
+    }
+
     if (req.body && typeof req.body === 'object') {
+      const scopedInstId = access.isSuperAdmin
+        ? reqInstId
+        : access.institutionId || reqInstId;
       const logEntry = {
         id: cleanStr(req.body.id || `fac-log-${Date.now()}`, 80),
-        institutionId: cleanStr(req.body.institutionId || '', 80),
-        facilityId: cleanStr(req.body.facilityId || '', 80),
+        institutionId: scopedInstId,
+        facilityId,
         facilityName: cleanStr(req.body.facilityName || '', 150),
         bookingReference: cleanStr(req.body.bookingReference || '', 64),
         decision: cleanStr(req.body.decision || '', 40),
@@ -741,14 +1064,35 @@ async function startServer() {
     return res.json({ success: true });
   });
 
-  app.get('/api/facility-handlers/logs', requireVerifiedUser, (_req: AuthedRequest, res: Response) => {
-    return res.json({ success: true, logs: handlerServerLogs });
+  app.get('/api/facility-handlers/logs', requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
+    const reqInstId = typeof req.query.institutionId === 'string' ? cleanStr(req.query.institutionId, 80) : '';
+    const access = await resolveCallerAccess(req, { institutionId: reqInstId || undefined });
+    if (!access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'READ_HANDLER_LOGS', reqInstId || 'all', 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Facility handler or administrator access is required to view approval logs.',
+      });
+    }
+    const scopedLogs = access.isSuperAdmin
+      ? handlerServerLogs
+      : handlerServerLogs.filter((entry) => Boolean(access.institutionId) && entry.institutionId === access.institutionId);
+    return res.json({ success: true, logs: scopedLogs });
   });
 
   // -------------------------------------------------------------
   // WORKBOOK SIGNING & INTEGRITY VERIFICATION ENDPOINTS
   // -------------------------------------------------------------
-  app.post('/api/security/sign-workbook', moderateApiLimiter, requireVerifiedUser, (req: AuthedRequest, res: Response) => {
+  app.post('/api/security/sign-workbook', moderateApiLimiter, requireVerifiedUser, async (req: AuthedRequest, res: Response) => {
+    const reqInstId = req.body?.institutionId ? cleanStr(req.body.institutionId, 80) : undefined;
+    const access = await resolveCallerAccess(req, { institutionId: reqInstId });
+    if (!access.isStaff) {
+      recordAudit(req.verifiedUser!.email, 'SIGN_WORKBOOK', 'unauthorized', 'denied', req.ip);
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden. Administrative or facility staff privileges are required to sign institutional reports.',
+      });
+    }
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
     const filename = cleanStr(req.body?.filename || 'workbook.csv', 120);
     if (!content || content.length > 400_000) {
@@ -911,15 +1255,16 @@ async function startServer() {
 
 OBJECTIVE: When a university administrator or student organization leader submits a demo request, analyze their input data, classify their tier, and draft a tailored, professional institutional response.
 
-PRICING REFERENCE (Monthly Institutional Subscriptions):
-- Basic Tier (₱3,000/mo): Essential digital facility profiles and conflict-checked booking for smaller colleges.
-- Professional Tier (₱6,000/mo): Advanced administrative workflows, multi-tier approvals, and utilization reports.
-- Enterprise Tier (₱10,000/mo): Full cross-campus governance, audit logs, QR gate pass integration, and priority support.
+PRICING REFERENCE (Free 60-Day Pilot + Planned Monthly Institutional Rates):
+- Free Pilot (₱0 for 60 days): Up to 2 shared venues, 1 administrator account, live availability schedule, and conflict detection.
+- Basic Tier (₱1,500/mo planned rate): Essential digital facility profiles, conflict-checked booking, and core approvals for up to 10 shared venues.
+- Professional Tier (₱3,000/mo planned rate): Multi-department and custodian routing, QR gate passes (Planned), immutable approval logs, and utilization reports for up to 30 shared venues.
+- Enterprise Tier (₱6,000/mo planned rate): Unlimited venues, full cross-campus governance, audit logs, QR gate passes (Planned), and priority onboarding support.
 - Student Organizations & Faculty: ₱0 per-booking fee access under institutional license.
 
 OUTPUT RULES:
 1. category must strictly be one of: Enterprise Onboarding, Public Pilot, Collegiate Competition, General Inquiry.
-2. recommendedTier must specify the exact matching tier name and monthly pricing (or ₱0 per-booking Student Org & Faculty access under institutional license).
+2. recommendedTier must specify the exact matching tier name and planned monthly pricing (or Free 60-day pilot).
 3. leadWarmth must strictly be one of: Hot, Warm, Nurture.
 4. summary: Generate an internal notification summary addressed to the core team (Rash, Karl, Angel, Krisha) highlighting lead warmth, campus context, and recommended subscription tier.
 5. draftReply: Draft a polite, professional, and persuasive email response addressed to the administrator ({{applicant_name}}), acknowledging their specific campus needs, outlining the appropriate subscription tier, and offering a 15-minute live pilot walkthrough.

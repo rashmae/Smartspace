@@ -6,13 +6,13 @@ import {
   ArrowRight,
   CalendarCheck2,
   Users,
-  QrCode,
+  FileCheck2,
   SlidersHorizontal,
   Building2,
 } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 
-export type FaqIconKey = 'calendar' | 'users' | 'qrcode' | 'sliders' | 'building' | 'help';
+export type FaqIconKey = 'calendar' | 'users' | 'permit' | 'sliders' | 'building' | 'help';
 
 export interface FaqItem {
   id: string;
@@ -40,7 +40,7 @@ export interface FaqSectionData {
 const FAQ_ICONS: Record<FaqIconKey, React.ReactNode> = {
   calendar: <CalendarCheck2 className="w-4 h-4" aria-hidden="true" />,
   users: <Users className="w-4 h-4" aria-hidden="true" />,
-  qrcode: <QrCode className="w-4 h-4" aria-hidden="true" />,
+  permit: <FileCheck2 className="w-4 h-4" aria-hidden="true" />,
   sliders: <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />,
   building: <Building2 className="w-4 h-4" aria-hidden="true" />,
   help: <HelpCircle className="w-4 h-4" aria-hidden="true" />,

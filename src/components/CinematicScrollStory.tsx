@@ -1077,7 +1077,7 @@ export const CinematicScrollStory: React.FC<CinematicScrollStoryProps> = ({
                 {[
                   'Sub-second conflict engine',
                   'Multi-tier endorsements',
-                  'Digital QR gate pass',
+                  'Digital entry permits (QR passes planned)',
                   'Cross-university reservations',
                   'Utilization reports and audit trail',
                 ].map((feat, idx) => {

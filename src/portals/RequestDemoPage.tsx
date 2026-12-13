@@ -208,10 +208,10 @@ export const RequestDemoPage: React.FC = () => {
                 <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-1.5">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                     <ShieldCheck className="w-4 h-4 text-[#0077C8]" aria-hidden="true" />
-                    <span>No Obligation &amp; No Automatic Account</span>
+                    <span>Free 60-Day Pilot &amp; Planned Institutional Rates</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Requesting a pilot walkthrough does not create an institutional account or commit your university to a purchase.
+                    Every campus begins with a free 60-day pilot (₱0, no payment required). Planned monthly rates after the pilot are Basic ₱1,500/mo, Professional ₱3,000/mo, and Enterprise ₱6,000/mo.
                   </p>
                 </div>
 
@@ -231,7 +231,7 @@ export const RequestDemoPage: React.FC = () => {
                     <span>Tailored Workflow Walkthrough</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    We walk through approval routing, QR gate pass inspection, and space utilization reporting.
+                    We walk through approval routing, digital permit verification, and space utilization reporting.
                   </p>
                 </div>
 
