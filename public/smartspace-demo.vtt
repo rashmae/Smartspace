@@ -1,22 +1,82 @@
 WEBVTT
 
-00:00.000 --> 00:04.200
-1 / 7: SmartSpace Campus Facility Booking and Governance overview.
+1
+00:00:00.700 --> 00:00:05.980
+Booking a campus room often takes repeated messages and follow-ups.
 
-00:04.200 --> 00:10.000
-2 / 7: Explore multi-campus facilities, room specs, and live 12-hour availability schedules.
+2
+00:00:05.980 --> 00:00:14.150
+Status stays unclear, and overlapping schedules are hard to catch.
 
-00:10.000 --> 00:15.500
-3 / 7: Five-step conflict-checked booking lifecycle and live interface preview tabs.
+3
+00:00:15.150 --> 00:00:20.625
+Meet SmartSpace: "Book It, Track It, Use It."
 
-00:15.500 --> 00:18.500
-4 / 7: Role-isolated portal access gateway for universities and campus users.
+4
+00:00:20.625 --> 00:00:28.600
+One shared workspace for campus room booking from start to finish.
 
-00:18.500 --> 00:25.500
-5 / 7: Organizations and Users Dashboard — browse facilities, submit requests, and view reservations.
+5
+00:00:29.600 --> 00:00:34.815
+A student signs in with Google on the student portal.
 
-00:25.500 --> 00:32.500
-6 / 7: University Admin Dashboard — review pending requests, clearance rate, and utilization analytics.
+6
+00:00:34.815 --> 00:00:43.050
+They filter campuses and rooms in the Facility Directory.
 
-00:32.500 --> 00:35.500
-7 / 7: Schedule an institutional pilot walkthrough at Request Demo.
+7
+00:00:44.050 --> 00:00:48.585
+Click Schedule to view the weekly calendar and busy slots.
+
+8
+00:00:48.585 --> 00:00:56.500
+Pick an open time block and continue to the booking form.
+
+9
+00:00:57.500 --> 00:01:03.215
+Add event details and check the green "Schedule Clear" notice.
+
+10
+00:01:03.215 --> 00:01:11.950
+Check consent and click Submit Reservation Request as Pending.
+
+11
+00:01:12.950 --> 00:01:18.785
+In the University Admin portal, open Pending Requests.
+
+12
+00:01:18.785 --> 00:01:27.400
+Confirm "Clear for Approval" and click Direct Approve.
+
+13
+00:01:28.400 --> 00:01:33.360
+Back in My Reservations, status updates to Approved & Confirmed.
+
+14
+00:01:33.360 --> 00:01:41.350
+Click View Official Permit Slip to open the digital entry pass.
+
+15
+00:01:42.350 --> 00:01:47.265
+Trying to book the same room and hour triggers a conflict warning.
+
+16
+00:01:47.265 --> 00:01:55.300
+SmartSpace blocks submission so rooms are never double-booked.
+
+17
+00:01:56.300 --> 00:02:01.365
+Admins open Utilization Analytics to view requests and approval rates.
+
+18
+00:02:01.365 --> 00:02:09.250
+Click Export CSV to download the campus usage summary.
+
+19
+00:02:10.250 --> 00:02:14.940
+SmartSpace is a pilot-stage app built for universities.
+
+20
+00:02:14.940 --> 00:02:23.700
+Visit Request a Demo to schedule a walkthrough and 60-day pilot.
+
